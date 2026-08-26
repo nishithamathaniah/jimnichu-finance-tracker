@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createTransactionAction } from "@/app/actions/transactions";
 import { CATEGORY_KINDS, type CategoryKind } from "@/lib/constants";
+import { formatMoney } from "@/lib/format";
 
 type Account = { id: string; nickname: string; owner: { name: string } };
 type Category = { id: string; name: string; kind: string };
@@ -11,16 +12,31 @@ export function TransactionForm({
   accounts,
   categories,
   defaultAccountId,
+  availableToSpend,
 }: {
   accounts: Account[];
   categories: Category[];
   defaultAccountId?: string;
+  // Balance minus whatever's already earmarked to an envelope, per account —
+  // used to warn (not block) when a spend would dip into a bill reserve or goal.
+  availableToSpend: Record<string, number>;
 }) {
   const [direction, setDirection] = useState<"OUT" | "IN">("OUT");
+  const [accountId, setAccountId] = useState(defaultAccountId ?? "");
+  const [amount, setAmount] = useState("");
 
   const relevantCategories = categories.filter((c) =>
     direction === "IN" ? c.kind === "INCOME" : c.kind === "EXPENSE" || c.kind === "GIVING" || c.kind === "CUSTODIAL",
   );
+
+  const parsedAmount = Number(amount);
+  const available = accountId ? availableToSpend[accountId] : undefined;
+  const wouldDipIntoReserve =
+    direction === "OUT" &&
+    available !== undefined &&
+    Number.isFinite(parsedAmount) &&
+    parsedAmount > 0 &&
+    parsedAmount > available;
 
   return (
     <form action={createTransactionAction} className="mt-6 flex flex-col gap-4">
@@ -47,7 +63,8 @@ export function TransactionForm({
         <select
           name="accountId"
           required
-          defaultValue={defaultAccountId}
+          value={accountId}
+          onChange={(e) => setAccountId(e.target.value)}
           className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-[var(--ink-primary)]"
         >
           <option value="" disabled>
@@ -59,6 +76,11 @@ export function TransactionForm({
             </option>
           ))}
         </select>
+        {direction === "OUT" && available !== undefined && (
+          <span className="text-xs text-[var(--ink-muted)]">
+            {formatMoney(available)} available to spend in this account right now
+          </span>
+        )}
       </label>
 
       <label className="flex flex-col gap-1 text-sm text-[var(--ink-secondary)]">
@@ -88,9 +110,19 @@ export function TransactionForm({
           step="0.01"
           min="0"
           required
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
           className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-[var(--ink-primary)]"
         />
       </label>
+
+      {wouldDipIntoReserve && (
+        <p className="rounded-lg border border-[var(--series-4)] bg-[var(--series-4)]/10 px-3 py-2 text-xs text-[var(--series-4)]">
+          This is more than the {formatMoney(available as number)} available to spend in this
+          account — the rest would come out of money already earmarked for a bill reserve or
+          goal. Still fine to save if that&apos;s intentional.
+        </p>
+      )}
 
       <label className="flex flex-col gap-1 text-sm text-[var(--ink-secondary)]">
         Date

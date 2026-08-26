@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getUnallocatedByAccount } from "@/lib/balances";
 import { TransactionForm } from "./transaction-form";
 
 export default async function NewTransactionPage({
@@ -8,12 +9,13 @@ export default async function NewTransactionPage({
 }) {
   const { accountId } = await searchParams;
 
-  const [accounts, categories] = await Promise.all([
+  const [accounts, categories, availableToSpend] = await Promise.all([
     prisma.account.findMany({ include: { owner: true }, orderBy: [{ ownerId: "asc" }, { sortOrder: "asc" }] }),
     prisma.category.findMany({
       where: { kind: { in: ["EXPENSE", "GIVING", "INCOME", "CUSTODIAL"] } },
       orderBy: { sortOrder: "asc" },
     }),
+    getUnallocatedByAccount(),
   ]);
 
   return (
@@ -22,7 +24,12 @@ export default async function NewTransactionPage({
       <p className="mt-1 text-sm text-[var(--ink-secondary)]">
         This only changes the balance of the account you pick — no other account is touched.
       </p>
-      <TransactionForm accounts={accounts} categories={categories} defaultAccountId={accountId} />
+      <TransactionForm
+        accounts={accounts}
+        categories={categories}
+        defaultAccountId={accountId}
+        availableToSpend={availableToSpend}
+      />
     </main>
   );
 }

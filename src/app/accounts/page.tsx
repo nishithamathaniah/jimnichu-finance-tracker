@@ -19,6 +19,10 @@ export default async function AccountsPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="text-lg font-semibold text-[var(--ink-primary)]">Accounts</h1>
+      <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+        &quot;Available to spend&quot; already excludes money earmarked for bill reserves and
+        goals in that account — it&apos;s the safe-to-spend number, not the raw balance.
+      </p>
       {[...byOwner.entries()].map(([owner, list]) => (
         <section key={owner} className="mt-6">
           <h2 className="text-sm font-medium text-[var(--ink-secondary)]">{owner}</h2>
@@ -33,9 +37,7 @@ export default async function AccountsPage() {
                 purpose={a.purpose}
                 balance={balances[a.id] ?? 0}
                 isDormant={a.isDormant}
-                unallocated={
-                  a.purpose === "RESERVE" || a.purpose === "BIG_GOALS" ? unallocated[a.id] : undefined
-                }
+                availableToSpend={unallocated[a.id]}
               />
             ))}
           </div>

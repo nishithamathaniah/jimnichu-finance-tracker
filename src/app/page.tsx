@@ -11,6 +11,8 @@ export default async function DashboardPage() {
   const [{ accounts, envelopes, balances, unallocated, upcoming, recent, netWorth }, spend, summary] =
     await Promise.all([getDashboardData(), getCategorySpend(0), getMonthSummary(0)]);
 
+  const householdOps = accounts.find((a) => a.purpose === "HOUSEHOLD_OPS");
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
       <SyncOnLoad />
@@ -37,11 +39,23 @@ export default async function DashboardPage() {
         <StatTile label="Net worth (all banks)" value={formatMoney(netWorth)} />
         <StatTile label="Income this month" value={formatMoney(summary.income)} />
         <StatTile label="Spent this month" value={formatMoney(summary.expense)} />
-        <StatTile label="Accounts tracked" value={String(accounts.length)} />
+        <StatTile
+          label="Available to spend (Household Ops)"
+          value={householdOps ? formatMoney(unallocated[householdOps.id] ?? 0) : "—"}
+          sub={
+            householdOps && Math.abs((unallocated[householdOps.id] ?? 0) - (balances[householdOps.id] ?? 0)) > 1
+              ? "after bill-reserve set-asides"
+              : undefined
+          }
+        />
       </div>
 
       <section className="mt-8">
         <h2 className="text-sm font-semibold text-[var(--ink-primary)]">Accounts</h2>
+        <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+          &quot;Available to spend&quot; already excludes money earmarked for bill reserves and
+          goals in that account — it&apos;s the safe-to-spend number, not the raw balance.
+        </p>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {accounts.map((a) => (
             <AccountCard
@@ -53,11 +67,7 @@ export default async function DashboardPage() {
               purpose={a.purpose}
               balance={balances[a.id] ?? 0}
               isDormant={a.isDormant}
-              unallocated={
-                a.purpose === "RESERVE" || a.purpose === "BIG_GOALS"
-                  ? unallocated[a.id]
-                  : undefined
-              }
+              availableToSpend={unallocated[a.id]}
             />
           ))}
         </div>

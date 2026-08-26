@@ -10,7 +10,7 @@ export function AccountCard({
   purpose,
   balance,
   isDormant,
-  unallocated,
+  availableToSpend,
 }: {
   id: string;
   bankName: string;
@@ -19,8 +19,14 @@ export function AccountCard({
   purpose: string;
   balance: number;
   isDormant: boolean;
-  unallocated?: number;
+  // Balance minus whatever is already earmarked to an envelope in this
+  // account (a bill reserve, a goal). Pass this for every account that
+  // has envelopes — omit it only for accounts with none.
+  availableToSpend?: number;
 }) {
+  const earmarked = typeof availableToSpend === "number" ? balance - availableToSpend : 0;
+  const hasEarmarked = Math.abs(earmarked) > 1;
+
   return (
     <Link
       href={`/accounts/${id}`}
@@ -39,17 +45,28 @@ export function AccountCard({
           </span>
         )}
       </div>
-      <p className="mt-3 text-xl font-semibold text-[var(--ink-primary)]">
-        {formatMoney(balance)}
-      </p>
+
+      {hasEarmarked ? (
+        <>
+          <p className="mt-3 text-xl font-semibold text-[var(--ink-primary)]">
+            {formatMoney(availableToSpend as number)}
+          </p>
+          <p className="text-[10px] uppercase tracking-wide text-[var(--ink-muted)]">
+            Available to spend
+          </p>
+          <p className="mt-1 text-xs text-[var(--series-4)]">
+            {formatMoney(balance)} in the account · {formatMoney(earmarked)} already earmarked
+          </p>
+        </>
+      ) : (
+        <p className="mt-3 text-xl font-semibold text-[var(--ink-primary)]">
+          {formatMoney(balance)}
+        </p>
+      )}
+
       <p className="mt-1 text-xs text-[var(--ink-secondary)]">
         {ACCOUNT_PURPOSES[purpose as AccountPurpose] ?? purpose}
       </p>
-      {typeof unallocated === "number" && Math.abs(unallocated) > 1 && (
-        <p className="mt-1 text-xs text-[var(--series-4)]">
-          {formatMoney(unallocated)} unallocated to goals
-        </p>
-      )}
     </Link>
   );
 }
