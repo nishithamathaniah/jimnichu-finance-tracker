@@ -1,0 +1,200 @@
+// Prisma schema for the Jim & Nichu finance tracker.
+//
+// Local development uses SQLite (zero setup). For the shared hosted
+// deployment, switch `provider` below to "postgresql" and point
+// DATABASE_URL at your Postgres instance (see README for the Neon +
+// Vercel walkthrough). The schema below avoids native enums so it works
+// unchanged on both engines — allowed string values are documented next
+// to each field and enforced in application code (see src/lib/constants.ts).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// --- Identity -------------------------------------------------------------
+
+model User {
+  id           String   @id @default(cuid())
+  name         String // "Jim" | "Nichu"
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  accounts        Account[]
+  transactions    Transaction[]
+  envelopeEntries EnvelopeEntry[]
+}
+
+// --- Bank accounts ----------------------------------------------------------
+
+// purpose: INCOME_LANDING | HOUSEHOLD_OPS | RESERVE | BIG_GOALS | LONG_TERM
+model Account {
+  id             String   @id @default(cuid())
+  owner          User     @relation(fields: [ownerId], references: [id])
+  ownerId        String
+  bankName       String // "HDFC" | "ICICI" | "SBI" | "IndusInd" | ...
+  nickname       String // e.g. "Household Ops (ICICI)"
+  purpose        String
+  openingBalance Float    @default(0)
+  openingDate    DateTime @default(now())
+  isDormant      Boolean  @default(false)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  transactions       Transaction[]
+  envelopes          Envelope[]
+  recurringAsSource  RecurringRule[] @relation("RecurringSourceAccount")
+  recurringAsDest    RecurringRule[] @relation("RecurringDestAccount")
+}
+
+// --- Categories -------------------------------------------------------------
+
+// kind: INCOME | EXPENSE | GIVING | TRANSFER | CUSTODIAL
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  kind        String
+  // Coarse grouping used for charts (e.g. "Bills", "Food & Household") so
+  // a spend-by-category chart stays under the ~8 series a person can read
+  // at a glance, while this table still lists every category by its exact name.
+  reportGroup String   @default("Other")
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  transactions   Transaction[]
+  recurringRules RecurringRule[]
+}
+
+// --- Envelopes / goals --------------------------------------------------------
+// A virtual pot inside a real account: emergency fund, vacation fund,
+// bills accrual reserve, etc. currentAmount is a maintained running total,
+// kept in sync by EnvelopeEntry rows (its audit trail / chart source).
+
+// kind: EMERGENCY_FUND | EMERGENCY_BUFFER | GIVING_SEED | PURCHASE_PLANNING |
+//       VACATION | WEDDING | BIG_PURCHASE | CONFERENCE | BILLS_RESERVE | OTHER
+model Envelope {
+  id            String    @id @default(cuid())
+  name          String
+  kind          String
+  account       Account   @relation(fields: [accountId], references: [id])
+  accountId     String
+  targetAmount  Float?
+  currentAmount Float     @default(0)
+  targetDate    DateTime?
+  sortOrder     Int       @default(0)
+  createdAt     DateTime  @default(now())
+
+  entries        EnvelopeEntry[]
+  transactions   Transaction[]
+  recurringRules RecurringRule[]
+}
+
+// Audit trail for envelope balance changes — the source of truth for
+// "how did this pot grow" charts. currentAmount on Envelope is a cached
+// running sum of these, updated atomically alongside each insert.
+
+// reason: ACCRUAL | CONTRIBUTION | SPEND | WITHDRAWAL | MANUAL_ADJUST
+model EnvelopeEntry {
+  id          String   @id @default(cuid())
+  envelope    Envelope @relation(fields: [envelopeId], references: [id])
+  envelopeId  String
+  amount      Float // signed: positive = added to pot, negative = drawn down
+  reason      String
+  note        String?
+  date        DateTime @default(now())
+
+  transaction   Transaction? @relation(fields: [transactionId], references: [id])
+  transactionId String?
+
+  // Null = posted automatically by the recurring-rule processor, not a person.
+  recordedBy   User?   @relation(fields: [recordedById], references: [id])
+  recordedById String?
+
+  createdAt DateTime @default(now())
+
+  @@index([envelopeId, date])
+}
+
+// --- Recurring bills / transfers ---------------------------------------------
+// Drives auto-generated transactions (periodic bills, salary sweeps) and
+// month-by-month accrual into an envelope even when the real debit only
+// happens every 2nd/3rd/4th month.
+
+// direction: IN | OUT | TRANSFER
+// frequencyMonths: 1 = monthly, 2 = bi-monthly, 3 = quarterly, 4 = every 4 months
+model RecurringRule {
+  id              String   @id @default(cuid())
+  name            String
+  direction       String
+  amount          Float // amount posted on the actual due date
+  accrualAmount   Float // amount/frequencyMonths — set aside each month when >1
+  frequencyMonths Int      @default(1)
+  nextDueDate     DateTime
+  lastAccrualMonth String? // "YYYY-MM" — guards against double-accrual in a month
+  isActive        Boolean  @default(true)
+  isCustodial     Boolean  @default(false) // e.g. Mom's SIP passthrough
+
+  category   Category? @relation(fields: [categoryId], references: [id])
+  categoryId String?
+
+  sourceAccount   Account @relation("RecurringSourceAccount", fields: [sourceAccountId], references: [id])
+  sourceAccountId String
+
+  destinationAccount   Account? @relation("RecurringDestAccount", fields: [destinationAccountId], references: [id])
+  destinationAccountId String?
+
+  envelope   Envelope? @relation(fields: [envelopeId], references: [id])
+  envelopeId String?
+
+  createdAt DateTime @default(now())
+
+  transactions Transaction[]
+}
+
+// --- Transactions -------------------------------------------------------------
+// A transfer between two accounts is stored as two rows sharing the same
+// transferGroupId (one OUT on the source account, one IN on the
+// destination account) so each account's balance only ever moves from
+// its own rows.
+
+// direction: IN | OUT
+model Transaction {
+  id          String   @id @default(cuid())
+  date        DateTime @default(now())
+  amount      Float
+  direction   String
+  description String?
+
+  account   Account @relation(fields: [accountId], references: [id])
+  accountId String
+
+  category   Category? @relation(fields: [categoryId], references: [id])
+  categoryId String?
+
+  envelope   Envelope? @relation(fields: [envelopeId], references: [id])
+  envelopeId String?
+
+  recurringRule   RecurringRule? @relation(fields: [recurringRuleId], references: [id])
+  recurringRuleId String?
+
+  transferGroupId String?
+  isCustodial     Boolean @default(false) // e.g. Mom's SIP passthrough — excluded from spend totals
+
+  // Null = posted automatically by the recurring-rule processor, not a person.
+  createdBy   User?   @relation(fields: [createdById], references: [id])
+  createdById String?
+
+  envelopeEntries EnvelopeEntry[]
+
+  createdAt DateTime @default(now())
+
+  @@index([accountId, date])
+  @@index([categoryId])
+  @@index([envelopeId])
+  @@index([transferGroupId])
+}

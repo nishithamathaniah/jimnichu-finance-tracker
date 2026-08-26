@@ -1,0 +1,124 @@
+# Jim & Nichu — Finance Tracker
+
+A shared finance tracker for two people, six bank accounts, and one household budget.
+Built with Next.js 16, Prisma, NextAuth, and Recharts.
+
+## What it does
+
+- **One login each**, one shared view of every account's balance.
+- **Recording an expense only ever changes the balance of the account it's on** —
+  balances are always derived from that account's own transactions, never stored
+  as a number that can drift out of sync.
+- **Recurring bills, salary, and account sweeps post themselves.** Every time the
+  dashboard loads, anything due since your last visit — salary, the monthly
+  sweeps, rent, giving, and the bi-monthly/quarterly bills — gets created
+  automatically. You only enter the *unplanned* stuff (fruit, fuel, an ordered-in
+  dinner).
+- **Bills that don't come monthly** (electricity every 2 months, maintenance every
+  3, wifi every 4) **accrue a steady monthly reserve** behind the scenes, so your
+  monthly view shows "money already spoken for" instead of a random spike every
+  few months.
+- **Envelopes** track goals and reserves — Emergency Fund, Emergency Buffer,
+  Vacation, Wedding, etc. — as pots inside your real accounts, with progress bars
+  and a simple "allocate this month's deposit" flow for the ones you split by hand.
+- **A passthrough category** (e.g. money that's really your mum's, just moving
+  through your account for a SIP) is tracked but excluded from every spend chart.
+- **Charts**: income vs. expense trend, spend by category, and budgeted-vs-actual
+  for the periodic bills.
+
+## How your accounts are mapped (see the write-up you got in chat for the reasoning)
+
+| Account | Role |
+|---|---|
+| Nichu — HDFC | Income landing (salary in, sweeps straight out) |
+| Nichu — ICICI | Household Ops — everyday spend + all periodic bills |
+| Nichu — SBI | Long-term / PPF — low-touch, update the balance when you get a statement |
+| Jim — IndusInd | Income landing |
+| Jim — HDFC | Reserve — Emergency Fund, Emergency Buffer, Giving/Seed, Purchase Planning |
+| Jim — SBI | Big Goals — Vacation, Wedding, Big Purchase, Conference |
+
+None of this is hard-coded — every account, category, envelope, and recurring
+rule is just data. Rename, re-purpose, or restructure any of it from the app
+itself (Accounts / Goals / Recurring pages) as your real life changes.
+
+## Local development
+
+```bash
+npm install
+cp .env.example .env   # then fill in DATABASE_URL and AUTH_SECRET (see below)
+npx prisma migrate dev
+npm run db:seed
+npm run dev
+```
+
+Open http://localhost:3000 — the seed script prints two login emails and
+generated passwords. **Change both passwords, and Jim's placeholder email,
+immediately after your first login.**
+
+### Environment variables
+
+| Variable | Local dev | Production |
+|---|---|---|
+| `DATABASE_URL` | `file:./dev.db` (SQLite, zero setup) | Your Postgres connection string |
+| `AUTH_SECRET` | any random string — generate with `openssl rand -base64 33` | a **different**, secret random string |
+
+## Deploying it so you can both use it from your own phones
+
+The app needs two things: **somewhere to run** and **a database that's up all the
+time** (SQLite's local file won't survive between requests on serverless
+hosting). The simplest free path:
+
+1. **Database — [Neon](https://neon.tech)** (or Supabase, or Vercel Postgres):
+   create a free Postgres project, copy its connection string.
+2. In `prisma/schema.prisma`, change the datasource block:
+   ```prisma
+   datasource db {
+     provider = "postgresql"
+     url      = env("DATABASE_URL")
+   }
+   ```
+3. **Hosting — [Vercel](https://vercel.com):** import this repo, set the
+   environment variables above (`DATABASE_URL` = your Neon string, `AUTH_SECRET`
+   = a fresh random value), and deploy.
+4. Run the migration and seed once against the production database:
+   ```bash
+   DATABASE_URL="<your neon url>" npx prisma migrate deploy
+   DATABASE_URL="<your neon url>" npm run db:seed
+   ```
+5. Log in with the printed credentials, change both passwords, and update Jim's
+   email to his real one (Accounts → you'll want a small "change password" step —
+   see Roadmap below, or update directly via `npx prisma studio` for now).
+
+## Project structure
+
+- `prisma/schema.prisma` — the whole data model (accounts, categories,
+  envelopes, envelope entries, recurring rules, transactions), documented
+  inline.
+- `src/lib/recurring.ts` — the automation: accrues bill reserves monthly and
+  posts due transactions, called from the dashboard on every load.
+- `src/lib/balances.ts` / `src/lib/queries.ts` — all balances and report
+  numbers are computed from the transaction ledger, never stored redundantly.
+- `src/app/actions/*` — every mutation (add transaction, transfer, allocate to
+  an envelope, add/edit a recurring rule) as a Server Action.
+- `src/app/*` — one route per page (dashboard, accounts, envelopes, recurring,
+  reports).
+
+## Roadmap / not built yet
+
+- **AI-generated financial insights** — deliberately left for v2 once real data
+  is flowing; would read your envelopes/trend data and call the Claude API for
+  a plain-English summary and suggestions.
+- **CSV/bank-statement import** — v1 is manual entry (plus automatic recurring
+  postings); a periodic import to catch anything missed is a natural v2.
+- **Change-password UI** — for now, update via `npx prisma studio` or by
+  re-running the seed script's hashing logic; a proper settings page is a small
+  follow-up.
+- **Investing tracker** — once PPF/other investment amounts are known, a
+  dedicated "Investments" section (separate from the day-to-day envelopes) would
+  make sense.
+
+---
+
+This is a from-scratch build with no separate design spec — the schema,
+pages, and automation above **are** the spec. Adjust freely; nothing about the
+account roles or category list is fixed by the code.

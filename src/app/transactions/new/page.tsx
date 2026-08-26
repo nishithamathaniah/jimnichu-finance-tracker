@@ -1,0 +1,28 @@
+import { prisma } from "@/lib/prisma";
+import { TransactionForm } from "./transaction-form";
+
+export default async function NewTransactionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ accountId?: string }>;
+}) {
+  const { accountId } = await searchParams;
+
+  const [accounts, categories] = await Promise.all([
+    prisma.account.findMany({ include: { owner: true }, orderBy: [{ ownerId: "asc" }, { sortOrder: "asc" }] }),
+    prisma.category.findMany({
+      where: { kind: { in: ["EXPENSE", "GIVING", "INCOME", "CUSTODIAL"] } },
+      orderBy: { sortOrder: "asc" },
+    }),
+  ]);
+
+  return (
+    <main className="mx-auto max-w-lg px-4 py-8">
+      <h1 className="text-lg font-semibold text-[var(--ink-primary)]">Add a transaction</h1>
+      <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+        This only changes the balance of the account you pick — no other account is touched.
+      </p>
+      <TransactionForm accounts={accounts} categories={categories} defaultAccountId={accountId} />
+    </main>
+  );
+}
