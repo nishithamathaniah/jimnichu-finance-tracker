@@ -37,6 +37,25 @@ export type SeedResult =
       jim: { email: string; password: string };
     };
 
+// Generates a fresh password for one user and returns it — for when the
+// one-time credentials from seedDatabase were lost, mistyped, or garbled
+// in copying (the seed only ever prints them once). Re-runnable any
+// number of times; each call invalidates the previous password.
+export async function resetUserPassword(
+  prisma: PrismaClient,
+  email: string,
+): Promise<{ email: string; password: string } | null> {
+  const user = await prisma.user.findUnique({ where: { email: email.toLowerCase().trim() } });
+  if (!user) return null;
+
+  const password = randomPassword();
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash: await bcrypt.hash(password, 12) },
+  });
+  return { email: user.email, password };
+}
+
 // Shared by prisma/seed.ts (local/CLI) and /api/admin/seed (triggering a
 // production seed from somewhere that *can* reach the database, since
 // most of the app's own account creation uses plain `create` rather than

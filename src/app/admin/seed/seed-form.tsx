@@ -2,15 +2,95 @@
 
 import { useState } from "react";
 
-type Result =
+// Must match prisma/seed.ts / src/lib/seed.ts.
+const NICHU_EMAIL = "nishithamathaniah@gmail.com";
+const JIM_EMAIL = "jim@example.com";
+
+type SeedResult =
   | { alreadySeeded: true }
   | { alreadySeeded: false; nichu: { email: string; password: string }; jim: { email: string; password: string } }
   | { error: string };
 
+type ResetResult = { email: string; password: string } | { error: string };
+
+// A tap-to-copy button beats manual text selection on mobile — selecting
+// text off a web page easily grabs a stray leading/trailing space or
+// newline, which then fails a byte-for-byte password compare on login.
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }}
+      className="rounded-md border border-[var(--border)] px-2 py-1 text-xs font-medium text-[var(--ink-primary)] transition hover:opacity-80"
+    >
+      {copied ? "Copied" : "Copy"}
+    </button>
+  );
+}
+
+function CredentialRow({ value }: { value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="font-mono text-xs break-all">{value}</span>
+      <CopyButton text={value} />
+    </div>
+  );
+}
+
+function ResetButton({ label, email, secret }: { label: string; email: string; secret: string }) {
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<ResetResult | null>(null);
+
+  async function run() {
+    setPending(true);
+    setResult(null);
+    try {
+      const res = await fetch("/api/admin/reset-password", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const body = await res.json();
+      setResult(res.ok ? body : { error: body.error ?? `Request failed (${res.status})` });
+    } catch {
+      setResult({ error: "Network error — couldn't reach the app." });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        onClick={run}
+        disabled={pending || !secret}
+        className="rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--ink-primary)] transition hover:opacity-80 disabled:opacity-60"
+      >
+        {pending ? "Resetting…" : label}
+      </button>
+      {result && "error" in result && <p className="text-sm text-[var(--status-critical)]">{result.error}</p>}
+      {result && !("error" in result) && (
+        <div className="rounded-lg border border-[var(--border)] p-3">
+          <CredentialRow value={result.email} />
+          <div className="mt-2">
+            <CredentialRow value={result.password} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SeedForm() {
   const [secret, setSecret] = useState("");
   const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useState<SeedResult | null>(null);
 
   async function runSeed() {
     setPending(true);
@@ -55,28 +135,47 @@ export function SeedForm() {
 
       {result && !("error" in result) && result.alreadySeeded && (
         <p className="text-sm text-[var(--ink-secondary)]">
-          Already seeded — the database already has a user, so nothing was changed.
+          Already seeded — the database already has a user, so nothing was changed. If you can&apos;t
+          log in with the credentials you were given, use &quot;Reset a password&quot; below instead.
         </p>
       )}
 
       {result && !("error" in result) && !result.alreadySeeded && (
         <div className="rounded-lg border border-[var(--border)] p-4 text-sm text-[var(--ink-primary)]">
-          <p className="font-medium">Seed complete — copy these now, they won&apos;t be shown again:</p>
-          <p className="mt-3 font-mono text-xs break-all">
-            Nichu — {result.nichu.email}
-            <br />
-            {result.nichu.password}
+          <p className="font-medium">
+            Seed complete — use the Copy buttons below rather than selecting the text by hand
+            (a stray space from a manual selection is the most common reason login then fails).
           </p>
-          <p className="mt-3 font-mono text-xs break-all">
-            Jim — {result.jim.email}
-            <br />
-            {result.jim.password}
-          </p>
-          <p className="mt-3 text-[var(--ink-secondary)]">
+
+          <div className="mt-3 flex flex-col gap-2">
+            <p className="text-[var(--ink-secondary)]">Nichu</p>
+            <CredentialRow value={result.nichu.email} />
+            <CredentialRow value={result.nichu.password} />
+          </div>
+
+          <div className="mt-4 flex flex-col gap-2">
+            <p className="text-[var(--ink-secondary)]">Jim</p>
+            <CredentialRow value={result.jim.email} />
+            <CredentialRow value={result.jim.password} />
+          </div>
+
+          <p className="mt-4 text-[var(--ink-secondary)]">
             Log in at /login, change both passwords, and update Jim&apos;s email to his real one.
           </p>
         </div>
       )}
+
+      <div className="mt-6 border-t border-[var(--border)] pt-4">
+        <p className="text-sm font-medium text-[var(--ink-primary)]">Reset a password</p>
+        <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+          If login isn&apos;t accepting the credentials you were given (whatever went wrong the first
+          time), generate a fresh password here instead. Uses the same secret above.
+        </p>
+        <div className="mt-3 flex flex-col gap-3">
+          <ResetButton label="Reset Nichu's password" email={NICHU_EMAIL} secret={secret} />
+          <ResetButton label="Reset Jim's password" email={JIM_EMAIL} secret={secret} />
+        </div>
+      </div>
     </div>
   );
 }

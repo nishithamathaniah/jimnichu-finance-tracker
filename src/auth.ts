@@ -20,12 +20,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (typeof email !== "string" || typeof password !== "string") {
           return null;
         }
+        // Trimmed defensively — copying a generated password off a phone
+        // screen easily picks up a stray leading/trailing space or
+        // newline, which would otherwise fail a byte-for-byte compare.
         const user = await prisma.user.findUnique({
           where: { email: email.toLowerCase().trim() },
         });
         if (!user) return null;
 
-        const valid = await bcrypt.compare(password, user.passwordHash);
+        const valid = await bcrypt.compare(password.trim(), user.passwordHash);
         if (!valid) return null;
 
         return { id: user.id, name: user.name, email: user.email };
