@@ -69,7 +69,9 @@ async function main() {
       sortOrder: 3,
     },
   });
-  const jimIndusind = await prisma.account.create({
+  // Jim's salary lands here — no recurring rule targets it, since its
+  // date isn't predictable; see actions/income.ts's recordJimSalaryAction.
+  await prisma.account.create({
     data: {
       ownerId: jim.id,
       bankName: "IndusInd",
@@ -222,44 +224,11 @@ async function main() {
       destinationAccountId: nichuSbi.id,
     },
   });
-  await prisma.recurringRule.create({
-    data: {
-      name: "Salary – Jim",
-      direction: "IN",
-      amount: 80000,
-      accrualAmount: 80000,
-      frequencyMonths: 1,
-      nextDueDate: dateOf(10),
-      categoryId: categories["Salary – Jim"].id,
-      sourceAccountId: jimIndusind.id,
-    },
-  });
-  await prisma.recurringRule.create({
-    data: {
-      name: "Jim → Household Ops sweep",
-      direction: "TRANSFER",
-      amount: 50000,
-      accrualAmount: 50000,
-      frequencyMonths: 1,
-      nextDueDate: dateOf(10),
-      categoryId: categories["Account Transfer"].id,
-      sourceAccountId: jimIndusind.id,
-      destinationAccountId: nichuIcici.id,
-    },
-  });
-  await prisma.recurringRule.create({
-    data: {
-      name: "Jim → Reserve sweep",
-      direction: "TRANSFER",
-      amount: 30000,
-      accrualAmount: 30000,
-      frequencyMonths: 1,
-      nextDueDate: dateOf(10),
-      categoryId: categories["Account Transfer"].id,
-      sourceAccountId: jimIndusind.id,
-      destinationAccountId: jimHdfc.id,
-    },
-  });
+  // Jim's salary is NOT modeled as a recurring rule — it genuinely lands
+  // on a different day each month (10th to 26th), so a guessed due date
+  // would just be wrong most months. Instead it's recorded on demand from
+  // /income/jim-salary the day it actually arrives (see that action for
+  // the same salary-in + household/reserve sweep this used to automate).
 
   // Household bills (all out of ICICI). Due dates are staggered a few
   // days after the money lands (not the same day) so each bill's

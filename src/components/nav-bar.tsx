@@ -6,6 +6,7 @@ const LINKS = [
   { href: "/accounts", label: "Accounts" },
   { href: "/envelopes", label: "Goals" },
   { href: "/recurring", label: "Recurring" },
+  { href: "/loans", label: "Loans" },
   { href: "/reports", label: "Reports" },
 ];
 

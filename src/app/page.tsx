@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { getDashboardData, getCategorySpend, getMonthSummary } from "@/lib/queries";
+import {
+  getDashboardData,
+  getCategorySpend,
+  getMonthSummary,
+  hasRecordedJimSalaryThisMonth,
+  getOpenLoans,
+} from "@/lib/queries";
 import { formatMoney, formatDate } from "@/lib/format";
 import { StatTile } from "@/components/stat-tile";
 import { AccountCard } from "@/components/account-card";
@@ -8,8 +14,19 @@ import { CategoryBreakdownChart } from "@/components/charts/category-breakdown-c
 import { SyncOnLoad } from "@/components/sync-on-load";
 
 export default async function DashboardPage() {
-  const [{ accounts, envelopes, balances, unallocated, upcoming, recent, netWorth }, spend, summary] =
-    await Promise.all([getDashboardData(), getCategorySpend(0), getMonthSummary(0)]);
+  const [
+    { accounts, envelopes, balances, unallocated, upcoming, recent, netWorth },
+    spend,
+    summary,
+    jimSalaryRecorded,
+    openLoans,
+  ] = await Promise.all([
+    getDashboardData(),
+    getCategorySpend(0),
+    getMonthSummary(0),
+    hasRecordedJimSalaryThisMonth(),
+    getOpenLoans(),
+  ]);
 
   const householdOps = accounts.find((a) => a.purpose === "HOUSEHOLD_OPS");
 
@@ -28,12 +45,43 @@ export default async function DashboardPage() {
           </Link>
           <Link
             href="/transfers/new"
-            className="rounded-lg bg-[var(--series-1)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+            className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm text-[var(--ink-primary)] hover:bg-[var(--border)]"
           >
             + Transfer
           </Link>
+          <Link
+            href="/income/jim-salary"
+            className="rounded-lg bg-[var(--series-1)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+          >
+            Record Jim&apos;s salary
+          </Link>
         </div>
       </div>
+
+      {!jimSalaryRecorded && (
+        <div className="mt-4 rounded-xl border border-[var(--series-4)] bg-[var(--series-4)]/10 px-4 py-3 text-sm text-[var(--ink-primary)]">
+          Jim&apos;s salary hasn&apos;t been recorded yet this month.{" "}
+          <Link href="/income/jim-salary" className="font-medium text-[var(--series-1)] underline">
+            Record it
+          </Link>{" "}
+          whenever it lands — no need to guess the date in advance.
+        </div>
+      )}
+
+      {openLoans.length > 0 && (
+        <div className="mt-4 flex flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm">
+          <p className="font-medium text-[var(--ink-primary)]">Owed between accounts</p>
+          {openLoans.map((loan) => (
+            <p key={loan.id} className="text-[var(--ink-secondary)]">
+              {loan.borrowerAccount.nickname} owes {loan.lenderAccount.nickname}{" "}
+              <span className="font-medium text-[var(--series-4)]">{formatMoney(loan.outstanding)}</span>
+            </p>
+          ))}
+          <Link href="/loans" className="text-xs text-[var(--series-1)] underline">
+            Manage loans →
+          </Link>
+        </div>
+      )}
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label="Net worth (all banks)" value={formatMoney(netWorth)} />

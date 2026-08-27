@@ -50,6 +50,8 @@ model Account {
   envelopes          Envelope[]
   recurringAsSource  RecurringRule[] @relation("RecurringSourceAccount")
   recurringAsDest    RecurringRule[] @relation("RecurringDestAccount")
+  loansAsLender      Loan[]          @relation("LoanLender")
+  loansAsBorrower    Loan[]          @relation("LoanBorrower")
 }
 
 // --- Categories -------------------------------------------------------------
@@ -190,6 +192,7 @@ model Transaction {
   createdById String?
 
   envelopeEntries EnvelopeEntry[]
+  loanEntries     LoanEntry[]
 
   createdAt DateTime @default(now())
 
@@ -197,4 +200,43 @@ model Transaction {
   @@index([categoryId])
   @@index([envelopeId])
   @@index([transferGroupId])
+}
+
+// --- Internal loans -----------------------------------------------------
+// A running tab for the "borrowed from savings to cover a gap, pay it
+// back once income arrives" pattern — a real transfer moves the money,
+// this is what remembers it's owed until it's repaid. One Loan per
+// lender/borrower account pair; outstanding is a maintained running
+// total kept in sync by its LoanEntry rows (mirrors Envelope/EnvelopeEntry).
+model Loan {
+  id        String   @id @default(cuid())
+  note      String?
+  outstanding Float  @default(0)
+  createdAt DateTime @default(now())
+
+  lenderAccount     Account @relation("LoanLender", fields: [lenderAccountId], references: [id])
+  lenderAccountId   String
+  borrowerAccount   Account @relation("LoanBorrower", fields: [borrowerAccountId], references: [id])
+  borrowerAccountId String
+
+  entries LoanEntry[]
+
+  @@unique([lenderAccountId, borrowerAccountId])
+}
+
+// amount: positive = borrowed (increases what's owed), negative = repaid
+model LoanEntry {
+  id     String @id @default(cuid())
+  loan   Loan   @relation(fields: [loanId], references: [id])
+  loanId String
+  amount Float
+  note   String?
+  date   DateTime @default(now())
+
+  transaction   Transaction? @relation(fields: [transactionId], references: [id])
+  transactionId String?
+
+  createdAt DateTime @default(now())
+
+  @@index([loanId, date])
 }

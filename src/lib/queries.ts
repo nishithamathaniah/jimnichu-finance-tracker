@@ -159,3 +159,27 @@ export async function getBudgetVsActual(months = 6) {
     actual,
   }));
 }
+
+// Jim's salary has no fixed date, so instead of a recurring rule the
+// dashboard just checks whether it's already been recorded this month —
+// if not, a nudge shows up (see the dashboard page).
+export async function hasRecordedJimSalaryThisMonth(): Promise<boolean> {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const count = await prisma.transaction.count({
+    where: {
+      date: { gte: start },
+      category: { name: "Salary – Jim" },
+    },
+  });
+  return count > 0;
+}
+
+export async function getOpenLoans() {
+  const loans = await prisma.loan.findMany({
+    where: { outstanding: { gt: 1 } },
+    include: { lenderAccount: true, borrowerAccount: true },
+    orderBy: { createdAt: "asc" },
+  });
+  return loans;
+}

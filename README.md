@@ -9,16 +9,26 @@ Built with Next.js 16, Prisma, NextAuth, and Recharts.
 - **Recording an expense only ever changes the balance of the account it's on** —
   balances are always derived from that account's own transactions, never stored
   as a number that can drift out of sync.
-- **Recurring bills, salary, and account sweeps post themselves.** Every time the
+- **Recurring bills and Nichu's salary/sweeps post themselves.** Every time the
   dashboard loads, anything due since your last visit — salary, the monthly
   sweeps, rent, giving, and the bi-monthly/quarterly bills — gets created
   automatically. You only enter the *unplanned* stuff (fruit, fuel, an ordered-in
   dinner).
-- **Bills that don't come monthly** (electricity every 2 months, maintenance every
-  3, wifi every 4) **accrue a steady monthly reserve** behind the scenes, so your
-  monthly view shows "money already spoken for" instead of a random spike every
-  few months.
-- **Envelopes** track goals and reserves — Emergency Fund, Emergency Buffer,
+- **Jim's salary is recorded on demand, not guessed.** Since it lands on a
+  different day every month, there's a one-tap "Record Jim's salary" action for
+  the day it actually arrives instead of a recurring rule that would be wrong
+  most months. The dashboard nudges you if it hasn't been recorded yet this month.
+- **Every periodic bill has its own real reserve** (Rent, Church Giving, Giving –
+  Jesu Anna, Electricity, Maintenance, Wifi) that accrues monthly and drains
+  itself the moment it's paid — so your account balance always shows the honest
+  "money already spoken for" instead of one lump sum that quietly includes rent
+  money. Each account's page shows the full breakdown, plus what's left over to
+  actually spend.
+- **Loans between your own accounts are tracked, not just remembered.** For the
+  "we used some savings to cover a gap while Jim's salary was late" months —
+  record it as a loan (not just a transfer) and it stays visible as owed on the
+  dashboard until you reimburse it.
+- **Envelopes** track long-term goals — Emergency Fund, Emergency Buffer,
   Vacation, Wedding, etc. — as pots inside your real accounts, with progress bars
   and a simple "allocate this month's deposit" flow for the ones you split by hand.
 - **A passthrough category** (e.g. money that's really your mum's, just moving
