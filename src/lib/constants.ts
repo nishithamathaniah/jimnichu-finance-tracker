@@ -7,7 +7,7 @@ export const ACCOUNT_PURPOSES = {
   HOUSEHOLD_OPS: "Household ops",
   RESERVE: "Reserve (emergency / giving / purchases)",
   BIG_GOALS: "Big goals (vacation / wedding / purchase)",
-  LONG_TERM: "Long-term (PPF / investments)",
+  LONG_TERM: "Long-term savings (balance unknown — set it once you check)",
 } as const;
 export type AccountPurpose = keyof typeof ACCOUNT_PURPOSES;
 

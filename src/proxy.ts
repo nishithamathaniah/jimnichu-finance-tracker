@@ -6,7 +6,12 @@ import { auth } from "@/auth";
 export const proxy = auth((req) => {
   const isLoggedIn = !!req.auth;
   const { pathname } = req.nextUrl;
-  const isPublic = pathname.startsWith("/login") || pathname.startsWith("/api/auth");
+  // /api/cron has no browser session to check — it's invoked by Vercel
+  // Cron and authenticates itself via CRON_SECRET instead (see that route).
+  const isPublic =
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/api/cron");
 
   if (!isLoggedIn && !isPublic) {
     const loginUrl = new URL("/login", req.nextUrl.origin);

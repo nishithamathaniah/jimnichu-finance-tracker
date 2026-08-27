@@ -35,6 +35,8 @@ Built with Next.js 16, Prisma, NextAuth, and Recharts.
   through your account for a SIP) is tracked but excluded from every spend chart.
 - **Charts**: income vs. expense trend, spend by category, and budgeted-vs-actual
   for the periodic bills.
+- **WhatsApp reminders** for any bill (weekly, monthly, or longer) text the
+  amount due to your phone before it's due — see "WhatsApp reminders" below.
 
 ## How your accounts are mapped (see the write-up you got in chat for the reasoning)
 
@@ -98,6 +100,38 @@ hosting). The simplest free path:
 5. Log in with the printed credentials, change both passwords, and update Jim's
    email to his real one (Accounts → you'll want a small "change password" step —
    see Roadmap below, or update directly via `npx prisma studio` for now).
+
+## WhatsApp reminders
+
+A daily job (`vercel.json` cron → `/api/cron/reminders`, 8pm IST) checks every
+recurring bill with a reminder turned on (Recurring page → the "Reminder"
+column) and texts whoever's configured the amount and which account it's due
+from — e.g. *"🔔 Rent — ₹21,000.00 due today (Household Ops (ICICI))."*
+
+It sends via [CallMeBot](https://www.callmebot.com/blog/free-api-whatsapp-messages/),
+a free personal-use WhatsApp API — no business account, no phone verification,
+just a one-time opt-in per phone:
+
+1. From **your** phone (Nichu), add the CallMeBot contact and send it the
+   exact message `I allow callmebot to send me messages` on WhatsApp — it
+   replies with an API key.
+2. Do the same from **Jim's** phone.
+3. Set four env vars on Vercel: `NICHU_WHATSAPP_PHONE`, `NICHU_CALLMEBOT_APIKEY`,
+   `JIM_WHATSAPP_PHONE`, `JIM_CALLMEBOT_APIKEY` (see `.env.example` for the
+   phone number format — country code, no `+` or spaces).
+4. Set `CRON_SECRET` to a random value too (`openssl rand -base64 33`) —
+   Vercel sends it automatically to authenticate its own cron calls, so no
+   one else can trigger your reminders.
+
+CallMeBot is rate-limited and unofficial, which is fine for two people's bill
+reminders — if you'd rather use an official, paid provider (Twilio's WhatsApp
+Business API), the sending logic is isolated in `src/lib/whatsapp.ts` so
+swapping it out doesn't touch anything else.
+
+You can trigger a check manually any time by visiting
+`https://<your-app>/api/cron/reminders?` with the `Authorization: Bearer <CRON_SECRET>`
+header (e.g. `curl -H "Authorization: Bearer <secret>" https://<your-app>/api/cron/reminders`) —
+useful for testing before your first real due date arrives.
 
 ## Project structure
 

@@ -15,6 +15,17 @@ function dateOf(daysFromNow: number): Date {
   return d;
 }
 
+// The 1st of the month after next — e.g. subscribing in August gives an
+// October 1st first bill, matching "a new subscription's first payment
+// falls due after a full month of service, billed on the 1st."
+function firstOfMonthAfterNext(): Date {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + 2);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
 async function main() {
   // --- Users ---------------------------------------------------------
   const nichuPassword = process.env.SEED_NICHU_PASSWORD ?? randomPassword();
@@ -63,7 +74,7 @@ async function main() {
     data: {
       ownerId: nichu.id,
       bankName: "SBI",
-      nickname: "PPF & Long-term (SBI)",
+      nickname: "Savings (SBI) — matured PPF balance",
       purpose: "LONG_TERM",
       isDormant: true,
       sortOrder: 3,
@@ -122,6 +133,7 @@ async function main() {
     { name: "Aloe Vera Gel", kind: "EXPENSE", reportGroup: "Personal Care" },
     { name: "Fuel", kind: "EXPENSE", reportGroup: "Transport" },
     { name: "Toll", kind: "EXPENSE", reportGroup: "Transport" },
+    { name: "Car Cleaning", kind: "EXPENSE", reportGroup: "Transport" },
     { name: "Birthdays & Anniversaries", kind: "EXPENSE", reportGroup: "Occasions" },
     { name: "Conferences", kind: "EXPENSE", reportGroup: "Occasions" },
     { name: "Mom's SIP (Passthrough)", kind: "CUSTODIAL", reportGroup: "Other" },
@@ -170,6 +182,7 @@ async function main() {
     { key: "electricity", name: "Electricity (EB)", sortOrder: 12 },
     { key: "maintenance", name: "Maintenance", sortOrder: 13 },
     { key: "wifi", name: "Wifi (ACT)", sortOrder: 14 },
+    { key: "carCleaning", name: "Car Cleaning", sortOrder: 15 },
   ];
   for (const def of billEnvelopeDefs) {
     billEnvelopes[def.key] = await prisma.envelope.create({
@@ -192,7 +205,8 @@ async function main() {
       direction: "IN",
       amount: 20000,
       accrualAmount: 20000,
-      frequencyMonths: 1,
+      frequencyUnit: "MONTH",
+      frequencyCount: 1,
       nextDueDate: dateOf(0),
       categoryId: categories["Salary – Nichu"].id,
       sourceAccountId: nichuHdfc.id,
@@ -204,7 +218,8 @@ async function main() {
       direction: "TRANSFER",
       amount: 10000,
       accrualAmount: 10000,
-      frequencyMonths: 1,
+      frequencyUnit: "MONTH",
+      frequencyCount: 1,
       nextDueDate: dateOf(0),
       categoryId: categories["Account Transfer"].id,
       sourceAccountId: nichuHdfc.id,
@@ -217,7 +232,8 @@ async function main() {
       direction: "TRANSFER",
       amount: 10000,
       accrualAmount: 10000,
-      frequencyMonths: 1,
+      frequencyUnit: "MONTH",
+      frequencyCount: 1,
       nextDueDate: dateOf(0),
       categoryId: categories["Account Transfer"].id,
       sourceAccountId: nichuHdfc.id,
@@ -234,17 +250,22 @@ async function main() {
   // days after the money lands (not the same day) so each bill's
   // envelope has a real, visible "earmarked, not yet paid" window every
   // month instead of accruing and draining in the same instant.
+  // notifyEnabled bills text the amount due via WhatsApp — see
+  // src/lib/reminders.ts and the daily cron in src/app/api/cron/reminders.
   await prisma.recurringRule.create({
     data: {
       name: "Rent",
       direction: "OUT",
       amount: 21000,
       accrualAmount: 21000,
-      frequencyMonths: 1,
+      frequencyUnit: "MONTH",
+      frequencyCount: 1,
       nextDueDate: dateOf(4),
       categoryId: categories["Rent"].id,
       sourceAccountId: nichuIcici.id,
       envelopeId: billEnvelopes.rent.id,
+      notifyEnabled: true,
+      notifyDaysBefore: 0,
     },
   });
   await prisma.recurringRule.create({
@@ -253,11 +274,14 @@ async function main() {
       direction: "OUT",
       amount: 5000,
       accrualAmount: 5000,
-      frequencyMonths: 1,
+      frequencyUnit: "MONTH",
+      frequencyCount: 1,
       nextDueDate: dateOf(4),
       categoryId: categories["Church Giving"].id,
       sourceAccountId: nichuIcici.id,
       envelopeId: billEnvelopes.churchGiving.id,
+      notifyEnabled: true,
+      notifyDaysBefore: 0,
     },
   });
   await prisma.recurringRule.create({
@@ -266,11 +290,14 @@ async function main() {
       direction: "OUT",
       amount: 5000,
       accrualAmount: 5000,
-      frequencyMonths: 1,
+      frequencyUnit: "MONTH",
+      frequencyCount: 1,
       nextDueDate: dateOf(4),
       categoryId: categories["Giving – Jesu Anna"].id,
       sourceAccountId: nichuIcici.id,
       envelopeId: billEnvelopes.jesuAnnaGiving.id,
+      notifyEnabled: true,
+      notifyDaysBefore: 0,
     },
   });
   await prisma.recurringRule.create({
@@ -279,11 +306,14 @@ async function main() {
       direction: "OUT",
       amount: 3500,
       accrualAmount: 1750,
-      frequencyMonths: 2,
+      frequencyUnit: "MONTH",
+      frequencyCount: 2,
       nextDueDate: dateOf(60),
       categoryId: categories["Electricity (EB)"].id,
       sourceAccountId: nichuIcici.id,
       envelopeId: billEnvelopes.electricity.id,
+      notifyEnabled: true,
+      notifyDaysBefore: 0,
     },
   });
   await prisma.recurringRule.create({
@@ -292,11 +322,14 @@ async function main() {
       direction: "OUT",
       amount: 9222,
       accrualAmount: 3074,
-      frequencyMonths: 3,
+      frequencyUnit: "MONTH",
+      frequencyCount: 3,
       nextDueDate: dateOf(90),
       categoryId: categories["Maintenance"].id,
       sourceAccountId: nichuIcici.id,
       envelopeId: billEnvelopes.maintenance.id,
+      notifyEnabled: true,
+      notifyDaysBefore: 0,
     },
   });
   await prisma.recurringRule.create({
@@ -305,11 +338,14 @@ async function main() {
       direction: "OUT",
       amount: 4067.46,
       accrualAmount: 1016.87,
-      frequencyMonths: 4,
+      frequencyUnit: "MONTH",
+      frequencyCount: 4,
       nextDueDate: dateOf(120),
       categoryId: categories["Wifi (ACT)"].id,
       sourceAccountId: nichuIcici.id,
       envelopeId: billEnvelopes.wifi.id,
+      notifyEnabled: true,
+      notifyDaysBefore: 0,
     },
   });
   await prisma.recurringRule.create({
@@ -318,13 +354,42 @@ async function main() {
       direction: "OUT",
       amount: 5000,
       accrualAmount: 5000,
-      frequencyMonths: 1,
+      frequencyUnit: "MONTH",
+      frequencyCount: 1,
       nextDueDate: dateOf(0),
       categoryId: categories["Mom's SIP (Passthrough)"].id,
       sourceAccountId: nichuIcici.id,
       isCustodial: true,
     },
   });
+
+  // New from this month: a car cleaning subscription. First bill lands
+  // a full month after subscribing (1st of the month after next), with
+  // a reminder the evening before — "start the reminder from September
+  // end" for an October 1st bill, generalized to whenever this is seeded.
+  await prisma.recurringRule.create({
+    data: {
+      name: "Car Cleaning",
+      direction: "OUT",
+      amount: 1000,
+      accrualAmount: 1000,
+      frequencyUnit: "MONTH",
+      frequencyCount: 1,
+      nextDueDate: firstOfMonthAfterNext(),
+      categoryId: categories["Car Cleaning"].id,
+      sourceAccountId: nichuIcici.id,
+      envelopeId: billEnvelopes.carCleaning.id,
+      notifyEnabled: true,
+      notifyDaysBefore: 1,
+    },
+  });
+
+  // Food subscription (weekly lunch for Nichu + dinner for both) isn't
+  // seeded yet — its amount wasn't given. Once you have it, this becomes:
+  //   direction: "OUT", frequencyUnit: "WEEK", frequencyCount: 1,
+  //   nextDueDate: <next Sunday>, notifyEnabled: true, notifyDaysBefore: 0,
+  //   envelopeId: <a new PERIODIC_BILL envelope on Household Ops>
+  // Add it from the Recurring page, or tell me the amount and I'll seed it.
 
   console.log("\nSeed complete.\n");
   console.log("Login credentials (change these passwords immediately after first login):");

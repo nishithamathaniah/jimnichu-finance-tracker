@@ -129,7 +129,12 @@ export async function getBudgetVsActual(months = 6) {
   const rules = await prisma.recurringRule.findMany({
     where: { isActive: true, direction: "OUT" },
   });
-  const monthly = rules.reduce((sum, r) => sum + r.accrualAmount, 0);
+  // A weekly rule's accrualAmount is per week — scale it to a monthly
+  // figure (52 weeks / 12 months) so it's comparable to the monthly bills.
+  const monthly = rules.reduce(
+    (sum, r) => sum + (r.frequencyUnit === "WEEK" ? r.accrualAmount * (52 / 12) : r.accrualAmount),
+    0,
+  );
 
   const start = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
   const actualRows = await prisma.transaction.findMany({

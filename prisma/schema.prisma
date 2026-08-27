@@ -128,18 +128,26 @@ model EnvelopeEntry {
 // happens every 2nd/3rd/4th month.
 
 // direction: IN | OUT | TRANSFER
-// frequencyMonths: 1 = monthly, 2 = bi-monthly, 3 = quarterly, 4 = every 4 months
+// frequencyUnit: WEEK | MONTH — frequencyCount cycles of it per due date
+// (e.g. WEEK+1 = weekly, MONTH+2 = bi-monthly, MONTH+4 = every 4 months)
 model RecurringRule {
   id              String   @id @default(cuid())
   name            String
   direction       String
   amount          Float // amount posted on the actual due date
-  accrualAmount   Float // amount/frequencyMonths — set aside each month when >1
-  frequencyMonths Int      @default(1)
+  accrualAmount   Float // amount/frequencyCount — set aside each period when >1
+  frequencyUnit   String   @default("MONTH")
+  frequencyCount  Int      @default(1)
   nextDueDate     DateTime
-  lastAccrualMonth String? // "YYYY-MM" — guards against double-accrual in a month
+  lastAccrualPeriod String? // guards against double-accrual in the same period
   isActive        Boolean  @default(true)
   isCustodial     Boolean  @default(false) // e.g. Mom's SIP passthrough
+
+  // WhatsApp payment reminders (see src/lib/reminders.ts) — optional,
+  // off by default so adding a bill doesn't silently start texting you.
+  notifyEnabled    Boolean  @default(false)
+  notifyDaysBefore Int      @default(0) // 0 = same day as nextDueDate
+  lastNotifiedDate String? // "YYYY-MM-DD" — guards against double-sending
 
   category   Category? @relation(fields: [categoryId], references: [id])
   categoryId String?

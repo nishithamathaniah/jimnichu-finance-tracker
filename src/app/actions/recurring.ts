@@ -9,13 +9,16 @@ const ruleSchema = z.object({
   name: z.string().min(1),
   direction: z.enum(["IN", "OUT", "TRANSFER"]),
   amount: z.coerce.number().positive(),
-  frequencyMonths: z.coerce.number().int().min(1).max(12),
+  frequencyUnit: z.enum(["WEEK", "MONTH"]),
+  frequencyCount: z.coerce.number().int().min(1).max(12),
   nextDueDate: z.string().min(1),
   sourceAccountId: z.string().min(1),
   destinationAccountId: z.string().optional(),
   categoryId: z.string().optional(),
   envelopeId: z.string().optional(),
   isCustodial: z.coerce.boolean().optional(),
+  notifyEnabled: z.coerce.boolean().optional(),
+  notifyDaysBefore: z.coerce.number().int().min(0).max(14).optional(),
 });
 
 export async function createRecurringRuleAction(formData: FormData) {
@@ -26,13 +29,16 @@ export async function createRecurringRuleAction(formData: FormData) {
     name: formData.get("name"),
     direction: formData.get("direction"),
     amount: formData.get("amount"),
-    frequencyMonths: formData.get("frequencyMonths"),
+    frequencyUnit: formData.get("frequencyUnit"),
+    frequencyCount: formData.get("frequencyCount"),
     nextDueDate: formData.get("nextDueDate"),
     sourceAccountId: formData.get("sourceAccountId"),
     destinationAccountId: formData.get("destinationAccountId") || undefined,
     categoryId: formData.get("categoryId") || undefined,
     envelopeId: formData.get("envelopeId") || undefined,
     isCustodial: formData.get("isCustodial") === "on",
+    notifyEnabled: formData.get("notifyEnabled") === "on",
+    notifyDaysBefore: formData.get("notifyDaysBefore") || 0,
   });
 
   if (parsed.direction === "TRANSFER" && !parsed.destinationAccountId) {
@@ -44,19 +50,34 @@ export async function createRecurringRuleAction(formData: FormData) {
       name: parsed.name,
       direction: parsed.direction,
       amount: parsed.amount,
-      accrualAmount: parsed.amount / parsed.frequencyMonths,
-      frequencyMonths: parsed.frequencyMonths,
+      accrualAmount: parsed.amount / parsed.frequencyCount,
+      frequencyUnit: parsed.frequencyUnit,
+      frequencyCount: parsed.frequencyCount,
       nextDueDate: new Date(parsed.nextDueDate),
       sourceAccountId: parsed.sourceAccountId,
       destinationAccountId: parsed.destinationAccountId,
       categoryId: parsed.categoryId,
       envelopeId: parsed.envelopeId,
       isCustodial: parsed.isCustodial ?? false,
+      notifyEnabled: parsed.notifyEnabled ?? false,
+      notifyDaysBefore: parsed.notifyDaysBefore ?? 0,
     },
   });
 
   revalidatePath("/recurring");
   revalidatePath("/");
+}
+
+export async function toggleRecurringNotifyAction(formData: FormData) {
+  const session = await auth();
+  if (!session?.user) throw new Error("Unauthorized");
+
+  const id = formData.get("id");
+  const notifyEnabled = formData.get("notifyEnabled") === "true";
+  if (typeof id !== "string") return;
+
+  await prisma.recurringRule.update({ where: { id }, data: { notifyEnabled: !notifyEnabled } });
+  revalidatePath("/recurring");
 }
 
 export async function toggleRecurringRuleAction(formData: FormData) {

@@ -60,16 +60,26 @@ export function NewRecurringRuleForm({
       </label>
 
       <label className="flex flex-col gap-1 text-xs text-[var(--ink-secondary)]">
-        Every how many months
-        <input
-          type="number"
-          name="frequencyMonths"
-          min="1"
-          max="12"
-          defaultValue={1}
-          required
-          className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm text-[var(--ink-primary)]"
-        />
+        Every
+        <div className="flex gap-2">
+          <input
+            type="number"
+            name="frequencyCount"
+            min="1"
+            max="12"
+            defaultValue={1}
+            required
+            className="w-20 rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm text-[var(--ink-primary)]"
+          />
+          <select
+            name="frequencyUnit"
+            defaultValue="MONTH"
+            className="flex-1 rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm text-[var(--ink-primary)]"
+          >
+            <option value="WEEK">week(s)</option>
+            <option value="MONTH">month(s)</option>
+          </select>
+        </div>
       </label>
 
       <label className="flex flex-col gap-1 text-xs text-[var(--ink-secondary)]">
@@ -142,7 +152,7 @@ export function NewRecurringRuleForm({
 
       {sourceEnvelopes.length > 0 && (
         <label className="flex flex-col gap-1 text-xs text-[var(--ink-secondary)]">
-          Bill-reserve envelope (accrues monthly, drains on the due date)
+          Bill-reserve envelope (accrues each period, drains on the due date)
           <select
             name="envelopeId"
             className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm text-[var(--ink-primary)]"
@@ -160,6 +170,22 @@ export function NewRecurringRuleForm({
       <label className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] sm:col-span-2">
         <input type="checkbox" name="isCustodial" />
         This isn&apos;t our money (e.g. passthrough) — exclude from spend charts
+      </label>
+
+      <label className="flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
+        <input type="checkbox" name="notifyEnabled" defaultChecked />
+        Send a WhatsApp reminder
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-[var(--ink-secondary)]">
+        Days before the due date
+        <input
+          type="number"
+          name="notifyDaysBefore"
+          min="0"
+          max="14"
+          defaultValue={0}
+          className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm text-[var(--ink-primary)]"
+        />
       </label>
 
       <button

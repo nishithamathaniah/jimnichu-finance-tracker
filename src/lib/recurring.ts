@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { monthKey } from "@/lib/format";
+import { addPeriod, periodKey, periodStart, type FrequencyUnit } from "@/lib/period";
 
 export type PostedItem = {
   ruleName: string;
@@ -8,20 +8,14 @@ export type PostedItem = {
   description: string;
 };
 
-function addMonths(date: Date, months: number): Date {
-  const d = new Date(date);
-  d.setMonth(d.getMonth() + months);
-  return d;
-}
-
-// Walk every calendar month from just after a rule's last accrual up to
-// the current month, posting the accrual amount into its envelope each
-// time. For a bill paid every 2-4 months this is what turns it into a
-// steady monthly reserve instead of a once-in-a-while spike; for a
-// monthly bill (rent, giving) it's what makes that money visibly
-// "earmarked, not yet paid" for the days between salary landing and the
-// bill's actual due date, instead of being indistinguishable from money
-// that's free to spend.
+// Walk every period (week or month) from just after a rule's last
+// accrual up to the current one, posting the accrual amount into its
+// envelope each time. For a bill paid every 2-4 months this is what
+// turns it into a steady monthly reserve instead of a once-in-a-while
+// spike; for a weekly or monthly bill (food subscription, rent, giving)
+// it's what makes that money visibly "earmarked, not yet paid" for the
+// gap between salary landing and the bill's actual due date, instead of
+// being indistinguishable from money that's free to spend.
 async function runAccruals(now: Date): Promise<PostedItem[]> {
   const posted: PostedItem[] = [];
   const rules = await prisma.recurringRule.findMany({
@@ -29,23 +23,23 @@ async function runAccruals(now: Date): Promise<PostedItem[]> {
     include: { envelope: true },
   });
 
-  const currentMonth = monthKey(now);
-
   for (const rule of rules) {
     if (!rule.envelopeId) continue;
-    let cursor = rule.lastAccrualMonth
-      ? addMonths(new Date(`${rule.lastAccrualMonth}-01T00:00:00`), 1)
+    const unit = rule.frequencyUnit as FrequencyUnit;
+    const currentPeriod = periodKey(now, unit);
+    let cursor = rule.lastAccrualPeriod
+      ? addPeriod(periodStart(rule.lastAccrualPeriod, unit), unit, 1)
       : new Date(rule.createdAt);
     let guard = 0;
-    while (monthKey(cursor) <= currentMonth && guard < 36) {
-      const thisMonth = monthKey(cursor);
+    while (periodKey(cursor, unit) <= currentPeriod && guard < 60) {
+      const thisPeriod = periodKey(cursor, unit);
       await prisma.$transaction([
         prisma.envelopeEntry.create({
           data: {
             envelopeId: rule.envelopeId,
             amount: rule.accrualAmount,
             reason: "ACCRUAL",
-            note: `${rule.name} — monthly set-aside`,
+            note: `${rule.name} — set-aside`,
             date: cursor,
           },
         }),
@@ -55,16 +49,16 @@ async function runAccruals(now: Date): Promise<PostedItem[]> {
         }),
         prisma.recurringRule.update({
           where: { id: rule.id },
-          data: { lastAccrualMonth: thisMonth },
+          data: { lastAccrualPeriod: thisPeriod },
         }),
       ]);
       posted.push({
         ruleName: rule.name,
         kind: "accrual",
         amount: rule.accrualAmount,
-        description: `Set aside ${rule.accrualAmount} for ${rule.name} (${thisMonth})`,
+        description: `Set aside ${rule.accrualAmount} for ${rule.name} (${thisPeriod})`,
       });
-      cursor = addMonths(cursor, 1);
+      cursor = addPeriod(cursor, unit, 1);
       guard += 1;
     }
   }
@@ -81,14 +75,15 @@ async function runDuePostings(now: Date): Promise<PostedItem[]> {
   });
 
   for (const rule of rules) {
+    const unit = rule.frequencyUnit as FrequencyUnit;
     let guard = 0;
     let dueDate = rule.nextDueDate;
-    while (dueDate <= now && guard < 24) {
+    while (dueDate <= now && guard < 52) {
       if (rule.direction === "TRANSFER") {
         if (!rule.destinationAccountId) {
           break;
         }
-        const transferGroupId = `xfer_${rule.id}_${monthKey(dueDate)}`;
+        const transferGroupId = `xfer_${rule.id}_${periodKey(dueDate, unit)}`;
         const [outTxn, inTxn] = await prisma.$transaction([
           prisma.transaction.create({
             data: {
@@ -154,7 +149,7 @@ async function runDuePostings(now: Date): Promise<PostedItem[]> {
         if (rule.envelopeId && rule.direction === "OUT") {
           // Drain the reserve that's been earmarked for this bill —
           // whether it built up over several months or was only accrued
-          // this month, paying it always empties it back out.
+          // this period, paying it always empties it back out.
           await prisma.$transaction([
             prisma.envelopeEntry.create({
               data: {
@@ -201,7 +196,7 @@ async function runDuePostings(now: Date): Promise<PostedItem[]> {
         description: `${rule.name}: ${rule.direction === "OUT" ? "-" : "+"}${rule.amount}`,
       });
 
-      dueDate = addMonths(dueDate, rule.frequencyMonths);
+      dueDate = addPeriod(dueDate, unit, rule.frequencyCount);
       guard += 1;
     }
 
