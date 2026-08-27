@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { confirmRuleDue } from "@/lib/recurring";
 
 const ruleSchema = z.object({
   name: z.string().min(1),
@@ -114,4 +115,30 @@ export async function updateRecurringDueDateAction(formData: FormData) {
 
   revalidatePath("/recurring");
   revalidatePath("/");
+}
+
+const confirmSchema = z.object({
+  id: z.string().min(1),
+  amount: z.coerce.number().positive(),
+  date: z.string().min(1),
+});
+
+// Only ever called by a person, after the real bank transfer already
+// happened — nothing in this app posts a bill payment on its own.
+export async function confirmRecurringDueAction(formData: FormData) {
+  const session = await auth();
+  if (!session?.user) throw new Error("Unauthorized");
+
+  const parsed = confirmSchema.parse({
+    id: formData.get("id"),
+    amount: formData.get("amount"),
+    date: formData.get("date"),
+  });
+
+  await confirmRuleDue(parsed.id, parsed.amount, new Date(parsed.date));
+
+  revalidatePath("/");
+  revalidatePath("/recurring");
+  revalidatePath("/accounts");
+  revalidatePath("/reports");
 }

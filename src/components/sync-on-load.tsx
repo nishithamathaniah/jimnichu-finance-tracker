@@ -6,11 +6,12 @@ import { syncRecurringAction } from "@/app/actions/sync";
 import { formatMoney } from "@/lib/format";
 import type { PostedItem } from "@/lib/recurring";
 
-// Fires once when the dashboard mounts: catches up on any recurring
-// bills, salary sweeps, or bill-reserve accruals that came due since the
-// last visit — the "recording without manual intervention" the whole
-// app is built around. Runs as a Server Action (not during page render)
-// so link-prefetching can never trigger it.
+// Fires once when the dashboard mounts: catches up on bill-reserve
+// accruals since the last visit — pure bookkeeping (reshuffling how
+// much of your existing balance is earmarked), never a posted
+// transaction, since only a person confirming a real bank transfer can
+// do that (see DueBills). Runs as a Server Action (not during page
+// render) so link-prefetching can never trigger it.
 export function SyncOnLoad() {
   const router = useRouter();
   const [posted, setPosted] = useState<PostedItem[] | null>(null);
@@ -36,14 +37,13 @@ export function SyncOnLoad() {
     <div className="mx-auto mt-4 max-w-6xl px-4">
       <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--ink-secondary)]">
         <p className="font-medium text-[var(--ink-primary)]">
-          Caught up {posted.length} recurring item{posted.length > 1 ? "s" : ""} since your last
-          visit:
+          Set aside {posted.length} bill reserve{posted.length > 1 ? "s" : ""} for this period —
+          no money moved, just earmarked:
         </p>
         <ul className="mt-1 list-inside list-disc space-y-0.5">
           {posted.map((item, i) => (
             <li key={i}>
-              {item.ruleName} — {item.kind === "accrual" ? "set aside" : "posted"}{" "}
-              {formatMoney(item.amount, true)}
+              {item.ruleName} — {formatMoney(item.amount, true)}
             </li>
           ))}
         </ul>

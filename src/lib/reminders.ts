@@ -39,7 +39,7 @@ export async function getDueReminders(now: Date = new Date()): Promise<DueRemind
       ruleId: rule.id,
       message:
         `🔔 ${rule.name} — ${formatMoney(rule.amount, true)} due ${dueDateLabel} ` +
-        `(${rule.sourceAccount.nickname}).`,
+        `(${rule.sourceAccount.nickname}). Once paid, confirm it in the app.`,
     });
   }
   return due;

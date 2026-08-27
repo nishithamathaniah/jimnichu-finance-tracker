@@ -6,10 +6,12 @@ import {
   hasRecordedNichuSalaryThisMonth,
   getOpenLoans,
 } from "@/lib/queries";
+import { getDueRules } from "@/lib/recurring";
 import { formatMoney } from "@/lib/format";
 import { StatTile } from "@/components/stat-tile";
 import { AccountCard } from "@/components/account-card";
 import { SyncOnLoad } from "@/components/sync-on-load";
+import { DueBills } from "@/components/due-bills";
 
 // Deliberately minimal: net worth, each account's status, and anything
 // that needs your attention right now. Spend charts, the recurring-bill
@@ -17,14 +19,23 @@ import { SyncOnLoad } from "@/components/sync-on-load";
 // click away on Reports / Recurring / Goals / each account's own page —
 // rather than competing for space on the page you open every day.
 export default async function DashboardPage() {
-  const [{ accounts, balances, unallocated, netWorth }, summary, jimDone, nichuDone, openLoans] =
+  const [{ accounts, balances, unallocated, netWorth }, summary, jimDone, nichuDone, openLoans, dueRules] =
     await Promise.all([
       getDashboardData(),
       getMonthSummary(0),
       hasRecordedJimSalaryThisMonth(),
       hasRecordedNichuSalaryThisMonth(),
       getOpenLoans(),
+      getDueRules(),
     ]);
+
+  const dueBills = dueRules.map((r) => ({
+    id: r.id,
+    name: r.name,
+    amount: r.amount,
+    nextDueDate: r.nextDueDate,
+    sourceAccountNickname: r.sourceAccount.nickname,
+  }));
 
   const unrecorded = [
     !nichuDone && { label: "your salary", href: "/income/nichu-salary" },
@@ -64,6 +75,12 @@ export default async function DashboardPage() {
             </span>
           ))}{" "}
           whenever it lands — no need to guess the date in advance.
+        </div>
+      )}
+
+      {dueBills.length > 0 && (
+        <div className="mt-4">
+          <DueBills bills={dueBills} />
         </div>
       )}
 

@@ -18,9 +18,9 @@ const salarySchema = z.object({
 // Neither salary is ever auto-posted on a guessed date — both land via a
 // real bank transfer only you can confirm actually happened, so both are
 // one-tap "record it" actions used the day it's real, not a recurring
-// rule assuming it. Bills stay auto-posted since those are fixed
-// obligations you're reminded about, not something whose timing/amount
-// varies by your own hand.
+// rule assuming it. Bills work the same way now (see confirmRuleDue in
+// src/lib/recurring.ts) — nothing in this app posts a transaction on
+// its own.
 
 const jimAccounts = () =>
   Promise.all([

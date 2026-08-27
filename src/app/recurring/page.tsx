@@ -2,15 +2,17 @@ import { prisma } from "@/lib/prisma";
 import { formatMoney } from "@/lib/format";
 import { RECURRING_DIRECTIONS, type RecurringDirection } from "@/lib/constants";
 import { frequencyLabel, type FrequencyUnit } from "@/lib/period";
+import { getDueRules } from "@/lib/recurring";
 import {
   toggleRecurringRuleAction,
   toggleRecurringNotifyAction,
   updateRecurringDueDateAction,
 } from "@/app/actions/recurring";
 import { NewRecurringRuleForm } from "./new-rule-form";
+import { DueBills } from "@/components/due-bills";
 
 export default async function RecurringPage() {
-  const [rules, accounts, categories, envelopes] = await Promise.all([
+  const [rules, accounts, categories, envelopes, dueRules] = await Promise.all([
     prisma.recurringRule.findMany({
       include: { sourceAccount: true, destinationAccount: true, category: true, envelope: true },
       orderBy: [{ isActive: "desc" }, { nextDueDate: "asc" }],
@@ -18,18 +20,33 @@ export default async function RecurringPage() {
     prisma.account.findMany({ include: { owner: true }, orderBy: [{ ownerId: "asc" }, { sortOrder: "asc" }] }),
     prisma.category.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.envelope.findMany({ include: { account: true }, orderBy: { sortOrder: "asc" } }),
+    getDueRules(),
   ]);
+
+  const dueBills = dueRules.map((r) => ({
+    id: r.id,
+    name: r.name,
+    amount: r.amount,
+    nextDueDate: r.nextDueDate,
+    sourceAccountNickname: r.sourceAccount.nickname,
+  }));
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">
       <h1 className="text-lg font-semibold text-[var(--ink-primary)]">Recurring bills &amp; transfers</h1>
       <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-        Every time the dashboard loads, anything due gets posted automatically — Nichu&apos;s
-        salary and sweeps, rent, giving, and the weekly/bi-monthly/quarterly bills below (each
-        with its own reserve that accrues quietly so nothing shows up as a spike). Turn on a
-        WhatsApp reminder per bill so the amount lands on your phone before it&apos;s due —
-        see &quot;Reminders&quot; below the table for how that&apos;s wired up.
+        Nothing here posts itself — a bank transfer only counts once you confirm it actually
+        happened (below, or on the dashboard). Each bill below still accrues its own reserve
+        quietly in the background (see each account&apos;s page) so the amount is never a
+        surprise, and a WhatsApp reminder can text you the amount before it&apos;s due — set
+        that up per bill in the &quot;Reminder&quot; column.
       </p>
+
+      {dueBills.length > 0 && (
+        <div className="mt-4">
+          <DueBills bills={dueBills} />
+        </div>
+      )}
 
       <div className="mt-6 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
         <table className="w-full text-sm">

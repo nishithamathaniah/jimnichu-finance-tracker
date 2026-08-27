@@ -9,24 +9,25 @@ Built with Next.js 16, Prisma, NextAuth, and Recharts.
 - **Recording an expense only ever changes the balance of the account it's on** —
   balances are always derived from that account's own transactions, never stored
   as a number that can drift out of sync.
-- **Recurring bills and Nichu's salary/sweeps post themselves.** Every time the
-  dashboard loads, anything due since your last visit — salary, the monthly
-  sweeps, rent, giving, and the bi-monthly/quarterly bills — gets created
-  automatically. You only enter the *unplanned* stuff (fruit, fuel, an ordered-in
-  dinner).
-- **Neither salary is ever auto-posted on a guessed date.** A recurring rule can
-  only assume a bank transfer happened — it can't know whether you actually
-  made it. Both salaries are one-tap "record it" actions (Jim's especially,
-  since it lands anywhere from the 10th to the 26th) used the day the transfer
-  is real. The dashboard nudges you if either hasn't been recorded yet this
-  month. Jim's reserve share auto-fills Emergency Fund, then Emergency Buffer,
-  on the spot — the only two goals with real targets to fill toward.
-- **Every periodic bill has its own real reserve** (Rent, Church Giving, Giving –
-  Jesu Anna, Electricity, Maintenance, Wifi) that accrues monthly and drains
-  itself the moment it's paid — so your account balance always shows the honest
-  "money already spoken for" instead of one lump sum that quietly includes rent
-  money. Each account's page shows the full breakdown, plus what's left over to
-  actually spend.
+- **Nothing ever posts a transaction on its own.** A recurring rule can only
+  assume a bank transfer happened — it can't know whether you actually made it,
+  so showing that as real data would just be wrong. Every salary and every bill
+  is a one-tap "confirm it" action used the day the real transfer happened —
+  the dashboard and the Recurring page show what's due, with the amount and
+  date pre-filled (editable, in case either differed) so confirming is still a
+  single tap for the normal case. Jim's especially needs this since his salary
+  lands anywhere from the 10th to the 26th, but it's the same for every bill:
+  rent, giving, electricity, whatever — no due date, however certain it looks,
+  gets to invent a transaction.
+- **The only thing that *is* automatic is reserve bookkeeping** — accruing a
+  bit each period toward a bill that's paid every 2-4 months (Electricity,
+  Maintenance, Wifi) or is just due later this month (Rent, giving). That's
+  safe to run on its own because it never claims money moved; it only
+  reshuffles how much of your *already-real* balance counts as spoken for, so
+  your account never shows one lump sum that quietly includes rent money.
+  Jim's reserve share also auto-fills Emergency Fund, then Emergency Buffer,
+  the moment his salary is confirmed — the only two goals with real targets to
+  fill toward.
 - **Loans between your own accounts are tracked, not just remembered.** For the
   "we used some savings to cover a gap while Jim's salary was late" months —
   record it as a loan (not just a transfer) and it stays visible as owed on the
