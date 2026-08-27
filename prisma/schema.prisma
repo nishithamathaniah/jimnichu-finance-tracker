@@ -1,18 +1,17 @@
 // Prisma schema for the Jim & Nichu finance tracker.
 //
-// Local development uses SQLite (zero setup). For the shared hosted
-// deployment, switch `provider` below to "postgresql" and point
-// DATABASE_URL at your Postgres instance (see README for the Neon +
-// Vercel walkthrough). The schema below avoids native enums so it works
-// unchanged on both engines — allowed string values are documented next
-// to each field and enforced in application code (see src/lib/constants.ts).
+// Deployed against Postgres (Neon) — see README for the Neon + Vercel
+// walkthrough. The schema below avoids native enums so it also runs
+// unchanged on SQLite for local development if you ever need it —
+// allowed string values are documented next to each field and enforced
+// in application code (see src/lib/constants.ts).
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -46,12 +45,12 @@ model Account {
   sortOrder      Int      @default(0)
   createdAt      DateTime @default(now())
 
-  transactions       Transaction[]
-  envelopes          Envelope[]
-  recurringAsSource  RecurringRule[] @relation("RecurringSourceAccount")
-  recurringAsDest    RecurringRule[] @relation("RecurringDestAccount")
-  loansAsLender      Loan[]          @relation("LoanLender")
-  loansAsBorrower    Loan[]          @relation("LoanBorrower")
+  transactions      Transaction[]
+  envelopes         Envelope[]
+  recurringAsSource RecurringRule[] @relation("RecurringSourceAccount")
+  recurringAsDest   RecurringRule[] @relation("RecurringDestAccount")
+  loansAsLender     Loan[]          @relation("LoanLender")
+  loansAsBorrower   Loan[]          @relation("LoanBorrower")
 }
 
 // --- Categories -------------------------------------------------------------
@@ -102,13 +101,13 @@ model Envelope {
 
 // reason: ACCRUAL | CONTRIBUTION | SPEND | WITHDRAWAL | MANUAL_ADJUST
 model EnvelopeEntry {
-  id          String   @id @default(cuid())
-  envelope    Envelope @relation(fields: [envelopeId], references: [id])
-  envelopeId  String
-  amount      Float // signed: positive = added to pot, negative = drawn down
-  reason      String
-  note        String?
-  date        DateTime @default(now())
+  id         String   @id @default(cuid())
+  envelope   Envelope @relation(fields: [envelopeId], references: [id])
+  envelopeId String
+  amount     Float // signed: positive = added to pot, negative = drawn down
+  reason     String
+  note       String?
+  date       DateTime @default(now())
 
   transaction   Transaction? @relation(fields: [transactionId], references: [id])
   transactionId String?
@@ -131,22 +130,22 @@ model EnvelopeEntry {
 // frequencyUnit: WEEK | MONTH — frequencyCount cycles of it per due date
 // (e.g. WEEK+1 = weekly, MONTH+2 = bi-monthly, MONTH+4 = every 4 months)
 model RecurringRule {
-  id              String   @id @default(cuid())
-  name            String
-  direction       String
-  amount          Float // amount posted on the actual due date
-  accrualAmount   Float // amount/frequencyCount — set aside each period when >1
-  frequencyUnit   String   @default("MONTH")
-  frequencyCount  Int      @default(1)
-  nextDueDate     DateTime
+  id                String   @id @default(cuid())
+  name              String
+  direction         String
+  amount            Float // amount posted on the actual due date
+  accrualAmount     Float // amount/frequencyCount — set aside each period when >1
+  frequencyUnit     String   @default("MONTH")
+  frequencyCount    Int      @default(1)
+  nextDueDate       DateTime
   lastAccrualPeriod String? // guards against double-accrual in the same period
-  isActive        Boolean  @default(true)
-  isCustodial     Boolean  @default(false) // e.g. Mom's SIP passthrough
+  isActive          Boolean  @default(true)
+  isCustodial       Boolean  @default(false) // e.g. Mom's SIP passthrough
 
   // WhatsApp payment reminders (see src/lib/reminders.ts) — optional,
   // off by default so adding a bill doesn't silently start texting you.
-  notifyEnabled    Boolean  @default(false)
-  notifyDaysBefore Int      @default(0) // 0 = same day as nextDueDate
+  notifyEnabled    Boolean @default(false)
+  notifyDaysBefore Int     @default(0) // 0 = same day as nextDueDate
   lastNotifiedDate String? // "YYYY-MM-DD" — guards against double-sending
 
   category   Category? @relation(fields: [categoryId], references: [id])
@@ -217,10 +216,10 @@ model Transaction {
 // lender/borrower account pair; outstanding is a maintained running
 // total kept in sync by its LoanEntry rows (mirrors Envelope/EnvelopeEntry).
 model Loan {
-  id        String   @id @default(cuid())
-  note      String?
-  outstanding Float  @default(0)
-  createdAt DateTime @default(now())
+  id          String   @id @default(cuid())
+  note        String?
+  outstanding Float    @default(0)
+  createdAt   DateTime @default(now())
 
   lenderAccount     Account @relation("LoanLender", fields: [lenderAccountId], references: [id])
   lenderAccountId   String
@@ -234,8 +233,8 @@ model Loan {
 
 // amount: positive = borrowed (increases what's owed), negative = repaid
 model LoanEntry {
-  id     String @id @default(cuid())
-  loan   Loan   @relation(fields: [loanId], references: [id])
+  id     String   @id @default(cuid())
+  loan   Loan     @relation(fields: [loanId], references: [id])
   loanId String
   amount Float
   note   String?
