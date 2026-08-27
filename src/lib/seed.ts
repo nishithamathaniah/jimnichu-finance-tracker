@@ -6,10 +6,15 @@ function randomPassword(): string {
   return crypto.randomBytes(9).toString("base64url"); // 12-char, url-safe
 }
 
-function dateOf(daysFromNow: number): Date {
-  const d = new Date();
-  d.setDate(d.getDate() + daysFromNow);
-  d.setHours(0, 0, 0, 0);
+// The next occurrence of the given day-of-month — this month if it
+// hasn't happened yet, otherwise next month. Default due date is the
+// 10th for most bills; Mom's SIP is the 5th (see call sites below).
+function nextMonthlyDueOn(day: number, now: Date = new Date()): Date {
+  const d = new Date(now.getFullYear(), now.getMonth(), day, 0, 0, 0, 0);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  if (d <= today) {
+    d.setMonth(d.getMonth() + 1);
+  }
   return d;
 }
 
@@ -235,10 +240,8 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
   // lands reliably on the 1st but is still a manual transfer, not an
   // automatic one, so it gets the same honest treatment.
 
-  // Household bills (all out of ICICI). Due dates are staggered a few
-  // days after the money lands (not the same day) so each bill's
-  // envelope has a real, visible "earmarked, not yet paid" window every
-  // month instead of accruing and draining in the same instant.
+  // Household bills (all out of ICICI). Real due dates: the 10th of the
+  // month by default, except Mom's SIP (5th) and Car Cleaning (1st).
   // notifyEnabled bills text the amount due via WhatsApp — see
   // src/lib/reminders.ts and the daily cron in src/app/api/cron/reminders.
   await prisma.recurringRule.create({
@@ -249,7 +252,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
       accrualAmount: 21000,
       frequencyUnit: "MONTH",
       frequencyCount: 1,
-      nextDueDate: dateOf(4),
+      nextDueDate: nextMonthlyDueOn(10),
       categoryId: categories["Rent"].id,
       sourceAccountId: nichuIcici.id,
       envelopeId: billEnvelopes.rent.id,
@@ -265,7 +268,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
       accrualAmount: 5000,
       frequencyUnit: "MONTH",
       frequencyCount: 1,
-      nextDueDate: dateOf(4),
+      nextDueDate: nextMonthlyDueOn(10),
       categoryId: categories["Church Giving"].id,
       sourceAccountId: nichuIcici.id,
       envelopeId: billEnvelopes.churchGiving.id,
@@ -281,7 +284,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
       accrualAmount: 5000,
       frequencyUnit: "MONTH",
       frequencyCount: 1,
-      nextDueDate: dateOf(4),
+      nextDueDate: nextMonthlyDueOn(10),
       categoryId: categories["Giving – Jesu Anna"].id,
       sourceAccountId: nichuIcici.id,
       envelopeId: billEnvelopes.jesuAnnaGiving.id,
@@ -297,7 +300,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
       accrualAmount: 1750,
       frequencyUnit: "MONTH",
       frequencyCount: 2,
-      nextDueDate: dateOf(60),
+      nextDueDate: nextMonthlyDueOn(10),
       categoryId: categories["Electricity (EB)"].id,
       sourceAccountId: nichuIcici.id,
       envelopeId: billEnvelopes.electricity.id,
@@ -313,7 +316,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
       accrualAmount: 3074,
       frequencyUnit: "MONTH",
       frequencyCount: 3,
-      nextDueDate: dateOf(90),
+      nextDueDate: nextMonthlyDueOn(10),
       categoryId: categories["Maintenance"].id,
       sourceAccountId: nichuIcici.id,
       envelopeId: billEnvelopes.maintenance.id,
@@ -329,7 +332,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
       accrualAmount: 1016.87,
       frequencyUnit: "MONTH",
       frequencyCount: 4,
-      nextDueDate: dateOf(120),
+      nextDueDate: nextMonthlyDueOn(10),
       categoryId: categories["Wifi (ACT)"].id,
       sourceAccountId: nichuIcici.id,
       envelopeId: billEnvelopes.wifi.id,
@@ -345,7 +348,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
       accrualAmount: 5000,
       frequencyUnit: "MONTH",
       frequencyCount: 1,
-      nextDueDate: dateOf(0),
+      nextDueDate: nextMonthlyDueOn(5),
       categoryId: categories["Mom's SIP (Passthrough)"].id,
       sourceAccountId: nichuIcici.id,
       isCustodial: true,
