@@ -95,15 +95,29 @@ hosting). The simplest free path:
    ```
 3. **Hosting — [Vercel](https://vercel.com):** import this repo, set the
    environment variables above (`DATABASE_URL` = your Neon string, `AUTH_SECRET`
-   = a fresh random value), and deploy.
-4. Run the migration and seed once against the production database:
+   = a fresh random value), and deploy. The build itself runs
+   `prisma migrate deploy` (see `package.json`), so every deploy applies any
+   pending migrations automatically — nothing to run by hand for that part.
+4. Seed the production database once, from wherever you're deploying from
+   (if you can open a direct Postgres connection to Neon — most laptops/CI
+   can, this sandbox's network policy couldn't):
    ```bash
-   DATABASE_URL="<your neon url>" npx prisma migrate deploy
    DATABASE_URL="<your neon url>" npm run db:seed
    ```
-5. Log in with the printed credentials, change both passwords, and update Jim's
-   email to his real one (Accounts → you'll want a small "change password" step —
-   see Roadmap below, or update directly via `npx prisma studio` for now).
+   If nothing you have access to can reach Neon directly, set
+   `ADMIN_SEED_SECRET` on Vercel (see `.env.example`), redeploy, then hit
+   the app's own bootstrap endpoint instead — it does the same seeding
+   through the running app, which *can* reach the database:
+   ```bash
+   curl -X POST https://<your-app>.vercel.app/api/admin/seed \
+     -H "Authorization: Bearer <ADMIN_SEED_SECRET>"
+   ```
+   Either way it's safe to run more than once — it refuses to do anything
+   if a user already exists, so it never duplicates accounts or categories.
+5. Log in with the printed/returned credentials, change both passwords, and
+   update Jim's email to his real one (Accounts → you'll want a small
+   "change password" step — see Roadmap below, or update directly via
+   `npx prisma studio` for now).
 
 ## WhatsApp reminders
 
