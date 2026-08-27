@@ -29,7 +29,7 @@ export const ENVELOPE_KINDS = {
   WEDDING: "Wedding",
   BIG_PURCHASE: "Big Purchase",
   CONFERENCE: "Conference",
-  BILLS_RESERVE: "Bills Reserve",
+  PERIODIC_BILL: "Periodic Bill",
   OTHER: "Other",
 } as const;
 export type EnvelopeKind = keyof typeof ENVELOPE_KINDS;

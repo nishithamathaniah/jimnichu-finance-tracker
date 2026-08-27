@@ -4,10 +4,27 @@ import { prisma } from "@/lib/prisma";
 import { getAccountBalance } from "@/lib/balances";
 import { formatMoney, formatDate } from "@/lib/format";
 import { ACCOUNT_PURPOSES, type AccountPurpose } from "@/lib/constants";
-import { EnvelopeBar } from "@/components/envelope-bar";
+import { CategoryBreakdown, type BreakdownItem } from "@/components/category-breakdown";
 import { StatTile } from "@/components/stat-tile";
 import { OpeningBalanceForm } from "./opening-balance-form";
 import { deleteTransactionAction } from "@/app/actions/transactions";
+
+function dueNote(nextDueDate: Date): string {
+  const days = Math.ceil((nextDueDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+  if (days < 0) return "posting soon";
+  if (days === 0) return "due today";
+  if (days === 1) return "due tomorrow";
+  return `due in ${days} days`;
+}
+
+// Accounts that exist purely to receive salary and sweep it straight
+// out, or a single-purpose long-term account, have nothing to break
+// down — showing the plain balance is clearer than an empty section.
+const REMAINDER_LABEL: Record<string, string> = {
+  HOUSEHOLD_OPS: "Flexible spending (food, fuel, eating out, and everything else)",
+  RESERVE: "Not yet assigned to a goal",
+  BIG_GOALS: "Not yet assigned to a goal",
+};
 
 export default async function AccountDetailPage({
   params,
@@ -20,7 +37,10 @@ export default async function AccountDetailPage({
     where: { id },
     include: {
       owner: true,
-      envelopes: true,
+      envelopes: {
+        orderBy: { sortOrder: "asc" },
+        include: { recurringRules: { where: { isActive: true }, take: 1 } },
+      },
       transactions: {
         include: { category: true },
         orderBy: { date: "desc" },
@@ -31,6 +51,17 @@ export default async function AccountDetailPage({
   if (!account) notFound();
 
   const balance = await getAccountBalance(id);
+  const remainderLabel = REMAINDER_LABEL[account.purpose];
+  const items: BreakdownItem[] = account.envelopes.map((e) => {
+    const rule = e.recurringRules[0];
+    return {
+      id: e.id,
+      name: e.name,
+      amount: e.currentAmount,
+      note: rule ? dueNote(rule.nextDueDate) : undefined,
+    };
+  });
+  const remainder = balance - items.reduce((s, i) => s + i.amount, 0);
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">
@@ -54,22 +85,21 @@ export default async function AccountDetailPage({
       </div>
 
       <div className="mt-4">
-        <StatTile label="Current balance" value={formatMoney(balance)} />
+        <StatTile label="Account balance" value={formatMoney(balance)} />
       </div>
 
-      {account.envelopes.length > 0 && (
+      {remainderLabel && (
         <section className="mt-6">
-          <h2 className="text-sm font-semibold text-[var(--ink-primary)]">Envelopes in this account</h2>
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {account.envelopes.map((e) => (
-              <EnvelopeBar
-                key={e.id}
-                name={e.name}
-                accountNickname={account.nickname}
-                current={e.currentAmount}
-                target={e.targetAmount}
-              />
-            ))}
+          <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
+            What this money is for
+          </h2>
+          <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <CategoryBreakdown
+              items={items}
+              remainderLabel={remainderLabel}
+              remainderAmount={remainder}
+              total={balance}
+            />
           </div>
         </section>
       )}

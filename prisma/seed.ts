@@ -156,14 +156,29 @@ async function main() {
   await prisma.envelope.create({
     data: { name: "Conference Fund", kind: "CONFERENCE", accountId: jimSbi.id, sortOrder: 8 },
   });
-  const billsReserve = await prisma.envelope.create({
-    data: {
-      name: "Bills Reserve (EB / Maintenance / Wifi)",
-      kind: "BILLS_RESERVE",
-      accountId: nichuIcici.id,
-      sortOrder: 9,
-    },
-  });
+  // One envelope per periodic bill — each self-manages: it accrues its
+  // monthly share automatically and drains itself when the bill is
+  // actually paid, so every account always shows exactly what its money
+  // is earmarked for (see src/lib/recurring.ts).
+  const billEnvelopes: Record<string, { id: string }> = {};
+  const billEnvelopeDefs = [
+    { key: "rent", name: "Rent", sortOrder: 9 },
+    { key: "churchGiving", name: "Church Giving", sortOrder: 10 },
+    { key: "jesuAnnaGiving", name: "Giving – Jesu Anna", sortOrder: 11 },
+    { key: "electricity", name: "Electricity (EB)", sortOrder: 12 },
+    { key: "maintenance", name: "Maintenance", sortOrder: 13 },
+    { key: "wifi", name: "Wifi (ACT)", sortOrder: 14 },
+  ];
+  for (const def of billEnvelopeDefs) {
+    billEnvelopes[def.key] = await prisma.envelope.create({
+      data: {
+        name: def.name,
+        kind: "PERIODIC_BILL",
+        accountId: nichuIcici.id,
+        sortOrder: def.sortOrder,
+      },
+    });
+  }
   void emergencyFund;
   void emergencyBuffer;
 
@@ -246,7 +261,10 @@ async function main() {
     },
   });
 
-  // Household bills (all out of ICICI)
+  // Household bills (all out of ICICI). Due dates are staggered a few
+  // days after the money lands (not the same day) so each bill's
+  // envelope has a real, visible "earmarked, not yet paid" window every
+  // month instead of accruing and draining in the same instant.
   await prisma.recurringRule.create({
     data: {
       name: "Rent",
@@ -254,9 +272,10 @@ async function main() {
       amount: 21000,
       accrualAmount: 21000,
       frequencyMonths: 1,
-      nextDueDate: dateOf(0),
+      nextDueDate: dateOf(4),
       categoryId: categories["Rent"].id,
       sourceAccountId: nichuIcici.id,
+      envelopeId: billEnvelopes.rent.id,
     },
   });
   await prisma.recurringRule.create({
@@ -266,9 +285,10 @@ async function main() {
       amount: 5000,
       accrualAmount: 5000,
       frequencyMonths: 1,
-      nextDueDate: dateOf(0),
+      nextDueDate: dateOf(4),
       categoryId: categories["Church Giving"].id,
       sourceAccountId: nichuIcici.id,
+      envelopeId: billEnvelopes.churchGiving.id,
     },
   });
   await prisma.recurringRule.create({
@@ -278,9 +298,10 @@ async function main() {
       amount: 5000,
       accrualAmount: 5000,
       frequencyMonths: 1,
-      nextDueDate: dateOf(0),
+      nextDueDate: dateOf(4),
       categoryId: categories["Giving – Jesu Anna"].id,
       sourceAccountId: nichuIcici.id,
+      envelopeId: billEnvelopes.jesuAnnaGiving.id,
     },
   });
   await prisma.recurringRule.create({
@@ -293,7 +314,7 @@ async function main() {
       nextDueDate: dateOf(60),
       categoryId: categories["Electricity (EB)"].id,
       sourceAccountId: nichuIcici.id,
-      envelopeId: billsReserve.id,
+      envelopeId: billEnvelopes.electricity.id,
     },
   });
   await prisma.recurringRule.create({
@@ -306,7 +327,7 @@ async function main() {
       nextDueDate: dateOf(90),
       categoryId: categories["Maintenance"].id,
       sourceAccountId: nichuIcici.id,
-      envelopeId: billsReserve.id,
+      envelopeId: billEnvelopes.maintenance.id,
     },
   });
   await prisma.recurringRule.create({
@@ -319,7 +340,7 @@ async function main() {
       nextDueDate: dateOf(120),
       categoryId: categories["Wifi (ACT)"].id,
       sourceAccountId: nichuIcici.id,
-      envelopeId: billsReserve.id,
+      envelopeId: billEnvelopes.wifi.id,
     },
   });
   await prisma.recurringRule.create({

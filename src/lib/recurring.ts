@@ -16,12 +16,16 @@ function addMonths(date: Date, months: number): Date {
 
 // Walk every calendar month from just after a rule's last accrual up to
 // the current month, posting the accrual amount into its envelope each
-// time — this is what makes a bill paid once every 2/3/4 months show up
-// as a steady monthly reserve instead of a once-in-a-while spike.
+// time. For a bill paid every 2-4 months this is what turns it into a
+// steady monthly reserve instead of a once-in-a-while spike; for a
+// monthly bill (rent, giving) it's what makes that money visibly
+// "earmarked, not yet paid" for the days between salary landing and the
+// bill's actual due date, instead of being indistinguishable from money
+// that's free to spend.
 async function runAccruals(now: Date): Promise<PostedItem[]> {
   const posted: PostedItem[] = [];
   const rules = await prisma.recurringRule.findMany({
-    where: { isActive: true, frequencyMonths: { gt: 1 }, envelopeId: { not: null } },
+    where: { isActive: true, envelopeId: { not: null } },
     include: { envelope: true },
   });
 
@@ -147,8 +151,10 @@ async function runDuePostings(now: Date): Promise<PostedItem[]> {
           },
         });
 
-        if (rule.envelopeId && rule.frequencyMonths > 1 && rule.direction === "OUT") {
-          // Drain the accrual reserve that's been building for this bill.
+        if (rule.envelopeId && rule.direction === "OUT") {
+          // Drain the reserve that's been earmarked for this bill —
+          // whether it built up over several months or was only accrued
+          // this month, paying it always empties it back out.
           await prisma.$transaction([
             prisma.envelopeEntry.create({
               data: {
@@ -165,13 +171,15 @@ async function runDuePostings(now: Date): Promise<PostedItem[]> {
               data: { currentAmount: { decrement: rule.amount } },
             }),
           ]);
-        } else if (rule.envelopeId && rule.frequencyMonths === 1) {
-          const sign = rule.direction === "OUT" ? -1 : 1;
+        } else if (rule.envelopeId) {
+          // IN/other direction rule feeding an envelope directly (not
+          // currently used by the seed data, kept for a future recurring
+          // contribution straight into a goal).
           await prisma.$transaction([
             prisma.envelopeEntry.create({
               data: {
                 envelopeId: rule.envelopeId,
-                amount: sign * rule.amount,
+                amount: rule.amount,
                 reason: "CONTRIBUTION",
                 note: rule.name,
                 transactionId: txn.id,
@@ -180,7 +188,7 @@ async function runDuePostings(now: Date): Promise<PostedItem[]> {
             }),
             prisma.envelope.update({
               where: { id: rule.envelopeId },
-              data: { currentAmount: { increment: sign * rule.amount } },
+              data: { currentAmount: { increment: rule.amount } },
             }),
           ]);
         }

@@ -76,7 +76,7 @@ model Category {
 // kept in sync by EnvelopeEntry rows (its audit trail / chart source).
 
 // kind: EMERGENCY_FUND | EMERGENCY_BUFFER | GIVING_SEED | PURCHASE_PLANNING |
-//       VACATION | WEDDING | BIG_PURCHASE | CONFERENCE | BILLS_RESERVE | OTHER
+//       VACATION | WEDDING | BIG_PURCHASE | CONFERENCE | PERIODIC_BILL | OTHER
 model Envelope {
   id            String    @id @default(cuid())
   name          String

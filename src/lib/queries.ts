@@ -9,7 +9,11 @@ export async function getDashboardData() {
       include: { owner: true },
       orderBy: [{ ownerId: "asc" }, { sortOrder: "asc" }],
     }),
+    // PERIODIC_BILL envelopes (rent, giving, EB, maintenance, wifi) are
+    // shown on their account's own page as part of its money breakdown —
+    // this list is long-term goals & reserves only.
     prisma.envelope.findMany({
+      where: { kind: { not: "PERIODIC_BILL" } },
       include: { account: true },
       orderBy: [{ sortOrder: "asc" }],
     }),

@@ -6,7 +6,14 @@ import { EnvelopeControls } from "./envelope-controls";
 
 export default async function EnvelopesPage() {
   const [envelopes, unallocated] = await Promise.all([
-    prisma.envelope.findMany({ include: { account: true }, orderBy: { sortOrder: "asc" } }),
+    // Periodic bills (rent, giving, EB, maintenance, wifi) have their own
+    // home on each account's page as part of "what this money is for" —
+    // this page is long-term goals & reserves only.
+    prisma.envelope.findMany({
+      where: { kind: { not: "PERIODIC_BILL" } },
+      include: { account: true },
+      orderBy: { sortOrder: "asc" },
+    }),
     getUnallocatedByAccount(),
   ]);
 
@@ -21,9 +28,9 @@ export default async function EnvelopesPage() {
     <main className="mx-auto max-w-4xl px-4 py-8">
       <h1 className="text-lg font-semibold text-[var(--ink-primary)]">Goals &amp; reserves</h1>
       <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-        Virtual pots inside your real accounts. Bill-reserve pots (Electricity, Maintenance,
-        Wifi) fill themselves automatically each month; everything else you allocate by hand
-        whenever a Reserve or Big Goals deposit lands.
+        Long-term pots inside your Reserve and Big Goals accounts — allocate to these by hand
+        whenever a deposit lands. (Looking for the day-to-day bill breakdown — rent, giving,
+        electricity, maintenance, wifi? That&apos;s on each account&apos;s own page now.)
       </p>
 
       {[...byAccount.entries()].map(([accountNickname, list]) => (
