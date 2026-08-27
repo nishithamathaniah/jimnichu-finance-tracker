@@ -1,34 +1,35 @@
 import Link from "next/link";
 import {
   getDashboardData,
-  getCategorySpend,
   getMonthSummary,
   hasRecordedJimSalaryThisMonth,
+  hasRecordedNichuSalaryThisMonth,
   getOpenLoans,
 } from "@/lib/queries";
-import { formatMoney, formatDate } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { StatTile } from "@/components/stat-tile";
 import { AccountCard } from "@/components/account-card";
-import { EnvelopeBar } from "@/components/envelope-bar";
-import { CategoryBreakdownChart } from "@/components/charts/category-breakdown-chart";
 import { SyncOnLoad } from "@/components/sync-on-load";
 
+// Deliberately minimal: net worth, each account's status, and anything
+// that needs your attention right now. Spend charts, the recurring-bill
+// list, goal progress, and transaction history all still exist — one
+// click away on Reports / Recurring / Goals / each account's own page —
+// rather than competing for space on the page you open every day.
 export default async function DashboardPage() {
-  const [
-    { accounts, envelopes, balances, unallocated, upcoming, recent, netWorth },
-    spend,
-    summary,
-    jimSalaryRecorded,
-    openLoans,
-  ] = await Promise.all([
-    getDashboardData(),
-    getCategorySpend(0),
-    getMonthSummary(0),
-    hasRecordedJimSalaryThisMonth(),
-    getOpenLoans(),
-  ]);
+  const [{ accounts, balances, unallocated, netWorth }, summary, jimDone, nichuDone, openLoans] =
+    await Promise.all([
+      getDashboardData(),
+      getMonthSummary(0),
+      hasRecordedJimSalaryThisMonth(),
+      hasRecordedNichuSalaryThisMonth(),
+      getOpenLoans(),
+    ]);
 
-  const householdOps = accounts.find((a) => a.purpose === "HOUSEHOLD_OPS");
+  const unrecorded = [
+    !nichuDone && { label: "your salary", href: "/income/nichu-salary" },
+    !jimDone && { label: "Jim's salary", href: "/income/jim-salary" },
+  ].filter((x): x is { label: string; href: string } => Boolean(x));
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
@@ -49,21 +50,19 @@ export default async function DashboardPage() {
           >
             + Transfer
           </Link>
-          <Link
-            href="/income/jim-salary"
-            className="rounded-lg bg-[var(--series-1)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
-          >
-            Record Jim&apos;s salary
-          </Link>
         </div>
       </div>
 
-      {!jimSalaryRecorded && (
+      {unrecorded.length > 0 && (
         <div className="mt-4 rounded-xl border border-[var(--series-4)] bg-[var(--series-4)]/10 px-4 py-3 text-sm text-[var(--ink-primary)]">
-          Jim&apos;s salary hasn&apos;t been recorded yet this month.{" "}
-          <Link href="/income/jim-salary" className="font-medium text-[var(--series-1)] underline">
-            Record it
-          </Link>{" "}
+          {unrecorded.map((item, i) => (
+            <span key={item.href}>
+              {i > 0 && " · "}
+              <Link href={item.href} className="font-medium text-[var(--series-1)] underline">
+                Record {item.label}
+              </Link>
+            </span>
+          ))}{" "}
           whenever it lands — no need to guess the date in advance.
         </div>
       )}
@@ -83,26 +82,18 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatTile label="Net worth (all banks)" value={formatMoney(netWorth)} />
         <StatTile label="Income this month" value={formatMoney(summary.income)} />
         <StatTile label="Spent this month" value={formatMoney(summary.expense)} />
-        <StatTile
-          label="Available to spend (Household Ops)"
-          value={householdOps ? formatMoney(unallocated[householdOps.id] ?? 0) : "—"}
-          sub={
-            householdOps && Math.abs((unallocated[householdOps.id] ?? 0) - (balances[householdOps.id] ?? 0)) > 1
-              ? "after bill-reserve set-asides"
-              : undefined
-          }
-        />
       </div>
 
-      <section className="mt-8">
+      <section className="mt-8 pb-12">
         <h2 className="text-sm font-semibold text-[var(--ink-primary)]">Accounts</h2>
         <p className="mt-1 text-xs text-[var(--ink-secondary)]">
           &quot;Available to spend&quot; already excludes money earmarked for bill reserves and
-          goals in that account — it&apos;s the safe-to-spend number, not the raw balance.
+          goals in that account — it&apos;s the safe-to-spend number, not the raw balance. Tap
+          an account for the full breakdown and its transactions.
         </p>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {accounts.map((a) => (
@@ -118,104 +109,6 @@ export default async function DashboardPage() {
               availableToSpend={unallocated[a.id]}
             />
           ))}
-        </div>
-      </section>
-
-      <section className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div>
-          <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
-            Spend by category — this month
-          </h2>
-          <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-            <CategoryBreakdownChart data={spend.byGroup} />
-          </div>
-        </div>
-
-        <div>
-          <h2 className="text-sm font-semibold text-[var(--ink-primary)]">Upcoming recurring</h2>
-          <div className="mt-3 divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-            {upcoming.length === 0 && (
-              <p className="p-4 text-sm text-[var(--ink-muted)]">No recurring rules set up yet.</p>
-            )}
-            {upcoming.map((r) => (
-              <div key={r.id} className="flex items-center justify-between p-3 text-sm">
-                <div>
-                  <p className="font-medium text-[var(--ink-primary)]">{r.name}</p>
-                  <p className="text-xs text-[var(--ink-muted)]">
-                    Due {formatDate(r.nextDueDate)} · {r.sourceAccount.nickname}
-                  </p>
-                </div>
-                <p className="text-[var(--ink-secondary)]">{formatMoney(r.amount, true)}</p>
-              </div>
-            ))}
-          </div>
-          <Link href="/recurring" className="mt-2 inline-block text-xs text-[var(--series-1)] underline">
-            Manage recurring rules →
-          </Link>
-        </div>
-      </section>
-
-      <section className="mt-8">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--ink-primary)]">Goals &amp; reserves</h2>
-          <Link href="/envelopes" className="text-xs text-[var(--series-1)] underline">
-            See all →
-          </Link>
-        </div>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {envelopes.slice(0, 6).map((e) => (
-            <EnvelopeBar
-              key={e.id}
-              name={e.name}
-              accountNickname={e.account.nickname}
-              current={e.currentAmount}
-              target={e.targetAmount}
-            />
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-8 pb-12">
-        <h2 className="text-sm font-semibold text-[var(--ink-primary)]">Recent transactions</h2>
-        <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-[var(--border)] text-left text-xs uppercase tracking-wide text-[var(--ink-muted)]">
-                <th className="px-4 py-2 font-medium">Date</th>
-                <th className="px-4 py-2 font-medium">Account</th>
-                <th className="px-4 py-2 font-medium">Category</th>
-                <th className="px-4 py-2 font-medium">Description</th>
-                <th className="px-4 py-2 text-right font-medium">Amount</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border)]">
-              {recent.map((t) => (
-                <tr key={t.id}>
-                  <td className="px-4 py-2 text-[var(--ink-secondary)] tabular-nums">
-                    {formatDate(t.date)}
-                  </td>
-                  <td className="px-4 py-2 text-[var(--ink-primary)]">{t.account.nickname}</td>
-                  <td className="px-4 py-2 text-[var(--ink-secondary)]">
-                    {t.category?.name ?? "—"}
-                    {t.isCustodial && (
-                      <span className="ml-1 rounded bg-[var(--border)] px-1 text-[10px]">
-                        custodial
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-[var(--ink-secondary)]">{t.description ?? "—"}</td>
-                  <td
-                    className={`px-4 py-2 text-right tabular-nums ${
-                      t.direction === "OUT" ? "text-[var(--status-critical)]" : "text-[var(--status-good)]"
-                    }`}
-                  >
-                    {t.direction === "OUT" ? "-" : "+"}
-                    {formatMoney(t.amount, true)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
       </section>
     </main>

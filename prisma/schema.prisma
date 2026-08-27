@@ -32,7 +32,7 @@ model User {
 
 // --- Bank accounts ----------------------------------------------------------
 
-// purpose: INCOME_LANDING | HOUSEHOLD_OPS | RESERVE | BIG_GOALS | LONG_TERM
+// purpose: INCOME_LANDING | HOUSEHOLD_OPS | RESERVE | JOINT_GOALS | UNUSED
 model Account {
   id             String   @id @default(cuid())
   owner          User     @relation(fields: [ownerId], references: [id])

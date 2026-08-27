@@ -14,10 +14,13 @@ Built with Next.js 16, Prisma, NextAuth, and Recharts.
   sweeps, rent, giving, and the bi-monthly/quarterly bills — gets created
   automatically. You only enter the *unplanned* stuff (fruit, fuel, an ordered-in
   dinner).
-- **Jim's salary is recorded on demand, not guessed.** Since it lands on a
-  different day every month, there's a one-tap "Record Jim's salary" action for
-  the day it actually arrives instead of a recurring rule that would be wrong
-  most months. The dashboard nudges you if it hasn't been recorded yet this month.
+- **Neither salary is ever auto-posted on a guessed date.** A recurring rule can
+  only assume a bank transfer happened — it can't know whether you actually
+  made it. Both salaries are one-tap "record it" actions (Jim's especially,
+  since it lands anywhere from the 10th to the 26th) used the day the transfer
+  is real. The dashboard nudges you if either hasn't been recorded yet this
+  month. Jim's reserve share auto-fills Emergency Fund, then Emergency Buffer,
+  on the spot — the only two goals with real targets to fill toward.
 - **Every periodic bill has its own real reserve** (Rent, Church Giving, Giving –
   Jesu Anna, Electricity, Maintenance, Wifi) that accrues monthly and drains
   itself the moment it's paid — so your account balance always shows the honest
@@ -44,10 +47,10 @@ Built with Next.js 16, Prisma, NextAuth, and Recharts.
 |---|---|
 | Nichu — HDFC | Income landing (salary in, sweeps straight out) |
 | Nichu — ICICI | Household Ops — everyday spend + all periodic bills |
-| Nichu — SBI | Long-term / PPF — low-touch, update the balance when you get a statement |
+| Nichu — SBI | **Joint** Savings & Goals — not personal to either of you. Holds the matured PPF lump (amount unknown — set it once you check) plus every goal with no fixed target: Giving/Seed, Purchase Planning, Vacation, Wedding, Big Purchase, Conference. Hand-allocated whenever a deposit lands. |
 | Jim — IndusInd | Income landing |
-| Jim — HDFC | Reserve — Emergency Fund, Emergency Buffer, Giving/Seed, Purchase Planning |
-| Jim — SBI | Big Goals — Vacation, Wedding, Big Purchase, Conference |
+| Jim — HDFC | Reserve — **only** Emergency Fund (₹1L) and Emergency Buffer (₹4L). Jim's reserve share auto-fills these in that order (see "Recording salary" below) since both have real targets. |
+| Jim — SBI | No longer used for anything (its goals moved to the joint SBI account) — worth considering closing. |
 
 None of this is hard-coded — every account, category, envelope, and recurring
 rule is just data. Rename, re-purpose, or restructure any of it from the app

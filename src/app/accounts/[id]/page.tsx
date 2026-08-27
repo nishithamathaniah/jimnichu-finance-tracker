@@ -22,8 +22,8 @@ function dueNote(nextDueDate: Date): string {
 // down — showing the plain balance is clearer than an empty section.
 const REMAINDER_LABEL: Record<string, string> = {
   HOUSEHOLD_OPS: "Flexible spending (food, fuel, eating out, and everything else)",
-  RESERVE: "Not yet assigned to a goal",
-  BIG_GOALS: "Not yet assigned to a goal",
+  RESERVE: "Beyond the Emergency Fund + Buffer targets",
+  JOINT_GOALS: "Not yet assigned to a goal",
 };
 
 export default async function AccountDetailPage({

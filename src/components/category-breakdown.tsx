@@ -24,12 +24,14 @@ export function CategoryBreakdown({
   remainderAmount: number;
   total: number;
 }) {
+  // Color is keyed by each item's position in the full list, so the bar
+  // (which drops zero-amount items to avoid a row of slivers) and the
+  // list below (which keeps every item) always agree on which color
+  // means which category.
+  const colorOf = (i: number) => `var(--series-${CHART_SERIES[i % CHART_SERIES.length].slot})`;
   const positiveTotal = Math.max(total, items.reduce((s, i) => s + i.amount, 0) + Math.max(remainderAmount, 0));
   const segments = [
-    ...items.map((item, i) => ({
-      ...item,
-      color: `var(--series-${CHART_SERIES[i % CHART_SERIES.length].slot})`,
-    })),
+    ...items.map((item, i) => ({ ...item, color: colorOf(i) })).filter((item) => item.amount > 0),
     ...(remainderAmount > 0
       ? [{ id: "__remainder", name: remainderLabel, amount: remainderAmount, color: "var(--baseline)" }]
       : []),
@@ -37,7 +39,7 @@ export function CategoryBreakdown({
 
   return (
     <div>
-      {positiveTotal > 0 && (
+      {positiveTotal > 0 && segments.length > 0 && (
         <div className="flex h-3 w-full overflow-hidden rounded-full bg-[var(--gridline)]">
           {segments.map((s, i) => (
             <div
@@ -59,7 +61,7 @@ export function CategoryBreakdown({
             <div className="flex items-center gap-2">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ background: `var(--series-${CHART_SERIES[i % CHART_SERIES.length].slot})` }}
+                style={{ background: colorOf(i) }}
               />
               <div>
                 <p className="text-sm text-[var(--ink-primary)]">{item.name}</p>

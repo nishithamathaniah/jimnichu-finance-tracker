@@ -3,38 +3,22 @@ import { getAccountBalances, getUnallocatedByAccount } from "@/lib/balances";
 import { monthKey } from "@/lib/format";
 import type { ReportGroup } from "@/lib/constants";
 
+// Dashboard-only: net worth and each account's status. Everything else
+// (goal progress, upcoming bills, recent transactions) lives on its own
+// page — see getGoalsData / getUpcomingRecurring / an account's own page.
 export async function getDashboardData() {
-  const [accounts, envelopes, balances, unallocated, upcoming, recent] = await Promise.all([
+  const [accounts, balances, unallocated] = await Promise.all([
     prisma.account.findMany({
       include: { owner: true },
       orderBy: [{ ownerId: "asc" }, { sortOrder: "asc" }],
     }),
-    // PERIODIC_BILL envelopes (rent, giving, EB, maintenance, wifi) are
-    // shown on their account's own page as part of its money breakdown —
-    // this list is long-term goals & reserves only.
-    prisma.envelope.findMany({
-      where: { kind: { not: "PERIODIC_BILL" } },
-      include: { account: true },
-      orderBy: [{ sortOrder: "asc" }],
-    }),
     getAccountBalances(),
     getUnallocatedByAccount(),
-    prisma.recurringRule.findMany({
-      where: { isActive: true },
-      include: { category: true, sourceAccount: true, destinationAccount: true },
-      orderBy: { nextDueDate: "asc" },
-      take: 8,
-    }),
-    prisma.transaction.findMany({
-      include: { account: true, category: true },
-      orderBy: { date: "desc" },
-      take: 10,
-    }),
   ]);
 
   const netWorth = Object.values(balances).reduce((a, b) => a + b, 0);
 
-  return { accounts, envelopes, balances, unallocated, upcoming, recent, netWorth };
+  return { accounts, balances, unallocated, netWorth };
 }
 
 export async function getMonthSummary(monthsBack = 0) {
@@ -165,20 +149,23 @@ export async function getBudgetVsActual(months = 6) {
   }));
 }
 
-// Jim's salary has no fixed date, so instead of a recurring rule the
-// dashboard just checks whether it's already been recorded this month —
-// if not, a nudge shows up (see the dashboard page).
-export async function hasRecordedJimSalaryThisMonth(): Promise<boolean> {
+// Neither salary is auto-posted on a guessed date — both are confirmed
+// by hand once the real transfer happens, so the dashboard just checks
+// whether each has already been recorded this month and nudges if not.
+async function hasRecordedSalaryThisMonth(categoryName: string): Promise<boolean> {
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), 1);
   const count = await prisma.transaction.count({
     where: {
       date: { gte: start },
-      category: { name: "Salary – Jim" },
+      category: { name: categoryName },
     },
   });
   return count > 0;
 }
+
+export const hasRecordedJimSalaryThisMonth = () => hasRecordedSalaryThisMonth("Salary – Jim");
+export const hasRecordedNichuSalaryThisMonth = () => hasRecordedSalaryThisMonth("Salary – Nichu");
 
 export async function getOpenLoans() {
   const loans = await prisma.loan.findMany({

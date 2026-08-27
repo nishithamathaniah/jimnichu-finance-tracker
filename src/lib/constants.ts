@@ -5,9 +5,9 @@
 export const ACCOUNT_PURPOSES = {
   INCOME_LANDING: "Income landing",
   HOUSEHOLD_OPS: "Household ops",
-  RESERVE: "Reserve (emergency / giving / purchases)",
-  BIG_GOALS: "Big goals (vacation / wedding / purchase)",
-  LONG_TERM: "Long-term savings (balance unknown — set it once you check)",
+  RESERVE: "Reserve — Emergency Fund, then Emergency Buffer",
+  JOINT_GOALS: "Joint savings & goals (giving, purchases, vacation, wedding…)",
+  UNUSED: "Unused / dormant — consider closing",
 } as const;
 export type AccountPurpose = keyof typeof ACCOUNT_PURPOSES;
 

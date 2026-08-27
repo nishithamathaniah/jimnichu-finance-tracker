@@ -52,7 +52,10 @@ async function main() {
   });
 
   // --- Accounts --------------------------------------------------------
-  const nichuHdfc = await prisma.account.create({
+  // Nichu's salary lands here — no recurring rule targets it, since it's
+  // a manual transfer confirmed via /income/nichu-salary, not an
+  // automatic one (see that action).
+  await prisma.account.create({
     data: {
       ownerId: nichu.id,
       bankName: "HDFC",
@@ -70,13 +73,16 @@ async function main() {
       sortOrder: 2,
     },
   });
+  // Joint — not personal to either of you. Holds the matured PPF lump
+  // (amount unknown, set it via opening balance once you check) plus
+  // every goal that doesn't have a fixed target: giving/seed, purchase
+  // planning, vacation, wedding, big purchase, conferences.
   const nichuSbi = await prisma.account.create({
     data: {
       ownerId: nichu.id,
       bankName: "SBI",
-      nickname: "Savings (SBI) — matured PPF balance",
-      purpose: "LONG_TERM",
-      isDormant: true,
+      nickname: "Joint Savings & Goals (SBI)",
+      purpose: "JOINT_GOALS",
       sortOrder: 3,
     },
   });
@@ -91,21 +97,27 @@ async function main() {
       sortOrder: 4,
     },
   });
+  // Joint emergency money — arrives here, auto-fills Emergency Fund
+  // (₹1L) first, then overflows into Emergency Buffer (₹4L). See
+  // recordJimSalaryAction / src/lib/waterfall.ts.
   const jimHdfc = await prisma.account.create({
     data: {
       ownerId: jim.id,
       bankName: "HDFC",
-      nickname: "Reserve — Emergency / Giving / Purchases (HDFC)",
+      nickname: "Reserve — Emergency Fund & Buffer (HDFC)",
       purpose: "RESERVE",
       sortOrder: 5,
     },
   });
-  const jimSbi = await prisma.account.create({
+  // No longer holds any goals (those moved to the joint SBI account) —
+  // nothing left to do with this one; worth considering closing it.
+  await prisma.account.create({
     data: {
       ownerId: jim.id,
       bankName: "SBI",
-      nickname: "Big Goals — Vacation / Wedding / Purchases (SBI)",
-      purpose: "BIG_GOALS",
+      nickname: "Dormant (SBI) — consider closing",
+      purpose: "UNUSED",
+      isDormant: true,
       sortOrder: 6,
     },
   });
@@ -146,29 +158,36 @@ async function main() {
   }
 
   // --- Envelopes --------------------------------------------------------
-  const emergencyFund = await prisma.envelope.create({
+  // Jim's HDFC holds ONLY the two emergency pots — both have real
+  // targets, so an incoming lump sum can be auto-filled in this order
+  // (see distributeWaterfall): Emergency Fund tops up to ₹1L first,
+  // then anything left over goes to Emergency Buffer up to ₹4L.
+  await prisma.envelope.create({
     data: { name: "Emergency Fund", kind: "EMERGENCY_FUND", accountId: jimHdfc.id, targetAmount: 100000, sortOrder: 1 },
   });
-  const emergencyBuffer = await prisma.envelope.create({
+  await prisma.envelope.create({
     data: { name: "Emergency Buffer", kind: "EMERGENCY_BUFFER", accountId: jimHdfc.id, targetAmount: 400000, sortOrder: 2 },
   });
+  // The joint SBI account holds every goal without a fixed target —
+  // these stay hand-allocated (Goals page) since there's no target to
+  // auto-fill toward.
   await prisma.envelope.create({
-    data: { name: "Giving / Seed Fund", kind: "GIVING_SEED", accountId: jimHdfc.id, sortOrder: 3 },
+    data: { name: "Giving / Seed Fund", kind: "GIVING_SEED", accountId: nichuSbi.id, sortOrder: 1 },
   });
   await prisma.envelope.create({
-    data: { name: "Purchase Planning", kind: "PURCHASE_PLANNING", accountId: jimHdfc.id, sortOrder: 4 },
+    data: { name: "Purchase Planning", kind: "PURCHASE_PLANNING", accountId: nichuSbi.id, sortOrder: 2 },
   });
   await prisma.envelope.create({
-    data: { name: "Vacation Fund", kind: "VACATION", accountId: jimSbi.id, sortOrder: 5 },
+    data: { name: "Vacation Fund", kind: "VACATION", accountId: nichuSbi.id, sortOrder: 3 },
   });
   await prisma.envelope.create({
-    data: { name: "Wedding Fund", kind: "WEDDING", accountId: jimSbi.id, sortOrder: 6 },
+    data: { name: "Wedding Fund", kind: "WEDDING", accountId: nichuSbi.id, sortOrder: 4 },
   });
   await prisma.envelope.create({
-    data: { name: "Big Purchase Fund", kind: "BIG_PURCHASE", accountId: jimSbi.id, sortOrder: 7 },
+    data: { name: "Big Purchase Fund", kind: "BIG_PURCHASE", accountId: nichuSbi.id, sortOrder: 5 },
   });
   await prisma.envelope.create({
-    data: { name: "Conference Fund", kind: "CONFERENCE", accountId: jimSbi.id, sortOrder: 8 },
+    data: { name: "Conference Fund", kind: "CONFERENCE", accountId: nichuSbi.id, sortOrder: 6 },
   });
   // One envelope per periodic bill — each self-manages: it accrues its
   // monthly share automatically and drains itself when the bill is
@@ -194,57 +213,13 @@ async function main() {
       },
     });
   }
-  void emergencyFund;
-  void emergencyBuffer;
-
   // --- Recurring rules --------------------------------------------------
-  // Salary + sweeps
-  await prisma.recurringRule.create({
-    data: {
-      name: "Salary – Nichu",
-      direction: "IN",
-      amount: 20000,
-      accrualAmount: 20000,
-      frequencyUnit: "MONTH",
-      frequencyCount: 1,
-      nextDueDate: dateOf(0),
-      categoryId: categories["Salary – Nichu"].id,
-      sourceAccountId: nichuHdfc.id,
-    },
-  });
-  await prisma.recurringRule.create({
-    data: {
-      name: "Nichu → Household Ops sweep",
-      direction: "TRANSFER",
-      amount: 10000,
-      accrualAmount: 10000,
-      frequencyUnit: "MONTH",
-      frequencyCount: 1,
-      nextDueDate: dateOf(0),
-      categoryId: categories["Account Transfer"].id,
-      sourceAccountId: nichuHdfc.id,
-      destinationAccountId: nichuIcici.id,
-    },
-  });
-  await prisma.recurringRule.create({
-    data: {
-      name: "Nichu → Personal savings sweep",
-      direction: "TRANSFER",
-      amount: 10000,
-      accrualAmount: 10000,
-      frequencyUnit: "MONTH",
-      frequencyCount: 1,
-      nextDueDate: dateOf(0),
-      categoryId: categories["Account Transfer"].id,
-      sourceAccountId: nichuHdfc.id,
-      destinationAccountId: nichuSbi.id,
-    },
-  });
-  // Jim's salary is NOT modeled as a recurring rule — it genuinely lands
-  // on a different day each month (10th to 26th), so a guessed due date
-  // would just be wrong most months. Instead it's recorded on demand from
-  // /income/jim-salary the day it actually arrives (see that action for
-  // the same salary-in + household/reserve sweep this used to automate).
+  // Neither salary is a recurring rule — both require a real bank
+  // transfer only a person can confirm actually happened, so both are
+  // recorded on demand: /income/nichu-salary and /income/jim-salary.
+  // Jim's is additionally unpredictable in timing (10th-26th); Nichu's
+  // lands reliably on the 1st but is still a manual transfer, not an
+  // automatic one, so it gets the same honest treatment.
 
   // Household bills (all out of ICICI). Due dates are staggered a few
   // days after the money lands (not the same day) so each bill's

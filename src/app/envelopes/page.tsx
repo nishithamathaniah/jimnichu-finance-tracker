@@ -28,9 +28,11 @@ export default async function EnvelopesPage() {
     <main className="mx-auto max-w-4xl px-4 py-8">
       <h1 className="text-lg font-semibold text-[var(--ink-primary)]">Goals &amp; reserves</h1>
       <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-        Long-term pots inside your Reserve and Big Goals accounts — allocate to these by hand
-        whenever a deposit lands. (Looking for the day-to-day bill breakdown — rent, giving,
-        electricity, maintenance, wifi? That&apos;s on each account&apos;s own page now.)
+        Long-term pots inside your Reserve and Joint Savings &amp; Goals accounts. Emergency
+        Fund and Buffer fill themselves automatically when Jim&apos;s salary is recorded; the
+        rest you allocate by hand whenever a deposit lands. (Looking for the day-to-day bill
+        breakdown — rent, giving, electricity, maintenance, wifi? That&apos;s on each
+        account&apos;s own page now.)
       </p>
 
       {[...byAccount.entries()].map(([accountNickname, list]) => (
