@@ -8,14 +8,15 @@ export const proxy = auth((req) => {
   const { pathname } = req.nextUrl;
   // /api/cron has no browser session to check — it's invoked by Vercel
   // Cron and authenticates itself via CRON_SECRET instead (see that route).
-  // /api/admin is the same story for one-off bootstrap calls (e.g. the
-  // seed endpoint) — no user exists yet to have a session, so it
-  // authenticates itself via ADMIN_SEED_SECRET instead (see that route).
+  // /api/admin and /admin are the same story for one-off bootstrap calls
+  // (e.g. the seed endpoint/page) — no user exists yet to have a session,
+  // so they authenticate via ADMIN_SEED_SECRET instead (see that route).
   const isPublic =
     pathname.startsWith("/login") ||
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/api/cron") ||
-    pathname.startsWith("/api/admin");
+    pathname.startsWith("/api/admin") ||
+    pathname.startsWith("/admin");
 
   if (!isLoggedIn && !isPublic) {
     const loginUrl = new URL("/login", req.nextUrl.origin);
