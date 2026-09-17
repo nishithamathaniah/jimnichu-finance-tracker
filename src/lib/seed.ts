@@ -29,6 +29,39 @@ function firstOfMonthAfterNext(): Date {
   return d;
 }
 
+// The full default category list — used both by the initial seed and by
+// syncDefaultCategories (for adding new defaults to an already-seeded
+// database without re-running the whole seed).
+export const DEFAULT_CATEGORIES: { name: string; kind: string; reportGroup: string }[] = [
+  { name: "Salary – Nichu", kind: "INCOME", reportGroup: "Other" },
+  { name: "Salary – Jim", kind: "INCOME", reportGroup: "Other" },
+  { name: "Other Income", kind: "INCOME", reportGroup: "Other" },
+  { name: "Account Transfer", kind: "TRANSFER", reportGroup: "Other" },
+  { name: "Church Giving", kind: "GIVING", reportGroup: "Giving" },
+  { name: "Giving – Jesu Anna", kind: "GIVING", reportGroup: "Giving" },
+  { name: "Rent", kind: "EXPENSE", reportGroup: "Housing" },
+  { name: "Electricity (EB)", kind: "EXPENSE", reportGroup: "Bills" },
+  { name: "Maintenance", kind: "EXPENSE", reportGroup: "Bills" },
+  { name: "Wifi (ACT)", kind: "EXPENSE", reportGroup: "Bills" },
+  { name: "Drinking Water", kind: "EXPENSE", reportGroup: "Food & Household" },
+  { name: "Water Tanker / Top-up", kind: "EXPENSE", reportGroup: "Food & Household" },
+  { name: "Food Subscription", kind: "EXPENSE", reportGroup: "Food & Household" },
+  { name: "Eating Out / Ordering In", kind: "EXPENSE", reportGroup: "Food & Household" },
+  { name: "Fruits", kind: "EXPENSE", reportGroup: "Food & Household" },
+  { name: "Nuts & Seeds", kind: "EXPENSE", reportGroup: "Food & Household" },
+  { name: "Snacks", kind: "EXPENSE", reportGroup: "Food & Household" },
+  { name: "Desserts", kind: "EXPENSE", reportGroup: "Food & Household" },
+  { name: "Ironing", kind: "EXPENSE", reportGroup: "Personal Care" },
+  { name: "Aloe Vera Gel", kind: "EXPENSE", reportGroup: "Personal Care" },
+  { name: "Fuel", kind: "EXPENSE", reportGroup: "Transport" },
+  { name: "Toll", kind: "EXPENSE", reportGroup: "Transport" },
+  { name: "Car Cleaning", kind: "EXPENSE", reportGroup: "Transport" },
+  { name: "Birthdays & Anniversaries", kind: "EXPENSE", reportGroup: "Occasions" },
+  { name: "Conferences", kind: "EXPENSE", reportGroup: "Occasions" },
+  { name: "Other / Miscellaneous", kind: "EXPENSE", reportGroup: "Other" },
+  { name: "Mom's SIP (Passthrough)", kind: "CUSTODIAL", reportGroup: "Other" },
+];
+
 export type SeedResult =
   | { alreadySeeded: true }
   | {
@@ -54,6 +87,25 @@ export async function resetUserPassword(
     data: { passwordHash: await bcrypt.hash(password, 12) },
   });
   return { email: user.email, password };
+}
+
+// Adds any category in DEFAULT_CATEGORIES that doesn't already exist (by
+// name) to an already-seeded database — for a default category added
+// after the initial seed ran, without re-seeding everything else. Safe
+// to call repeatedly; already-present categories are left untouched.
+export async function syncDefaultCategories(prisma: PrismaClient): Promise<{ added: string[] }> {
+  const existing = await prisma.category.findMany({ select: { name: true } });
+  const existingNames = new Set(existing.map((c) => c.name));
+  const missing = DEFAULT_CATEGORIES.filter((def) => !existingNames.has(def.name));
+
+  const maxSortOrder = await prisma.category.aggregate({ _max: { sortOrder: true } });
+  let nextSortOrder = (maxSortOrder._max.sortOrder ?? 0) + 1;
+
+  for (const def of missing) {
+    await prisma.category.create({ data: { ...def, sortOrder: nextSortOrder++ } });
+  }
+
+  return { added: missing.map((def) => def.name) };
 }
 
 // Shared by prisma/seed.ts (local/CLI) and /api/admin/seed (triggering a
@@ -160,35 +212,8 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
   });
 
   // --- Categories --------------------------------------------------------
-  const categoryDefs: { name: string; kind: string; reportGroup: string }[] = [
-    { name: "Salary – Nichu", kind: "INCOME", reportGroup: "Other" },
-    { name: "Salary – Jim", kind: "INCOME", reportGroup: "Other" },
-    { name: "Account Transfer", kind: "TRANSFER", reportGroup: "Other" },
-    { name: "Church Giving", kind: "GIVING", reportGroup: "Giving" },
-    { name: "Giving – Jesu Anna", kind: "GIVING", reportGroup: "Giving" },
-    { name: "Rent", kind: "EXPENSE", reportGroup: "Housing" },
-    { name: "Electricity (EB)", kind: "EXPENSE", reportGroup: "Bills" },
-    { name: "Maintenance", kind: "EXPENSE", reportGroup: "Bills" },
-    { name: "Wifi (ACT)", kind: "EXPENSE", reportGroup: "Bills" },
-    { name: "Drinking Water", kind: "EXPENSE", reportGroup: "Food & Household" },
-    { name: "Water Tanker / Top-up", kind: "EXPENSE", reportGroup: "Food & Household" },
-    { name: "Food Subscription", kind: "EXPENSE", reportGroup: "Food & Household" },
-    { name: "Eating Out / Ordering In", kind: "EXPENSE", reportGroup: "Food & Household" },
-    { name: "Fruits", kind: "EXPENSE", reportGroup: "Food & Household" },
-    { name: "Nuts & Seeds", kind: "EXPENSE", reportGroup: "Food & Household" },
-    { name: "Snacks", kind: "EXPENSE", reportGroup: "Food & Household" },
-    { name: "Desserts", kind: "EXPENSE", reportGroup: "Food & Household" },
-    { name: "Ironing", kind: "EXPENSE", reportGroup: "Personal Care" },
-    { name: "Aloe Vera Gel", kind: "EXPENSE", reportGroup: "Personal Care" },
-    { name: "Fuel", kind: "EXPENSE", reportGroup: "Transport" },
-    { name: "Toll", kind: "EXPENSE", reportGroup: "Transport" },
-    { name: "Car Cleaning", kind: "EXPENSE", reportGroup: "Transport" },
-    { name: "Birthdays & Anniversaries", kind: "EXPENSE", reportGroup: "Occasions" },
-    { name: "Conferences", kind: "EXPENSE", reportGroup: "Occasions" },
-    { name: "Mom's SIP (Passthrough)", kind: "CUSTODIAL", reportGroup: "Other" },
-  ];
   const categories: Record<string, { id: string }> = {};
-  for (const [i, def] of categoryDefs.entries()) {
+  for (const [i, def] of DEFAULT_CATEGORIES.entries()) {
     categories[def.name] = await prisma.category.create({
       data: { ...def, sortOrder: i },
     });

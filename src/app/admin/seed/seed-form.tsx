@@ -42,6 +42,49 @@ function CredentialRow({ value }: { value: string }) {
   );
 }
 
+type SyncResult = { added: string[] } | { error: string };
+
+function SyncCategoriesButton({ secret }: { secret: string }) {
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<SyncResult | null>(null);
+
+  async function run() {
+    setPending(true);
+    setResult(null);
+    try {
+      const res = await fetch("/api/admin/sync-categories", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${secret}` },
+      });
+      const body = await res.json();
+      setResult(res.ok ? body : { error: body.error ?? `Request failed (${res.status})` });
+    } catch {
+      setResult({ error: "Network error — couldn't reach the app." });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        onClick={run}
+        disabled={pending || !secret}
+        className="rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--ink-primary)] transition hover:opacity-80 disabled:opacity-60"
+      >
+        {pending ? "Syncing…" : "Sync default categories"}
+      </button>
+      {result && "error" in result && <p className="text-sm text-[var(--status-critical)]">{result.error}</p>}
+      {result && !("error" in result) && (
+        <p className="text-sm text-[var(--ink-secondary)]">
+          {result.added.length === 0 ? "Nothing to add — already up to date." : `Added: ${result.added.join(", ")}`}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function ResetButton({ label, email, secret }: { label: string; email: string; secret: string }) {
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<ResetResult | null>(null);
@@ -164,6 +207,18 @@ export function SeedForm() {
           </p>
         </div>
       )}
+
+      <div className="mt-6 border-t border-[var(--border)] pt-4">
+        <p className="text-sm font-medium text-[var(--ink-primary)]">Sync default categories</p>
+        <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+          Adds any category from the code that isn&apos;t in the database yet (e.g. a new default
+          category added after the initial seed) — existing categories are left untouched. Uses
+          the same secret above.
+        </p>
+        <div className="mt-3">
+          <SyncCategoriesButton secret={secret} />
+        </div>
+      </div>
 
       <div className="mt-6 border-t border-[var(--border)] pt-4">
         <p className="text-sm font-medium text-[var(--ink-primary)]">Reset a password</p>
