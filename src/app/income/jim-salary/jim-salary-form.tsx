@@ -6,8 +6,8 @@ import { formatMoney } from "@/lib/format";
 
 export function JimSalaryForm() {
   const [amount, setAmount] = useState("80000");
-  const [householdShare, setHouseholdShare] = useState("50000");
-  const [reserveShare, setReserveShare] = useState("30000");
+  const [householdShare, setHouseholdShare] = useState("60000");
+  const [reserveShare, setReserveShare] = useState("20000");
 
   const amountNum = Number(amount) || 0;
   const householdNum = Number(householdShare) || 0;
@@ -42,7 +42,7 @@ export function JimSalaryForm() {
       </label>
 
       <label className="flex flex-col gap-1 text-sm text-[var(--ink-secondary)]">
-        → Household Ops (ICICI)
+        → Spending (ICICI)
         <input
           type="number"
           name="householdShare"

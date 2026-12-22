@@ -8,28 +8,12 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { distributeWaterfall } from "@/lib/waterfall";
 
-const salarySchema = z.object({
-  amount: z.coerce.number().positive(),
-  householdShare: z.coerce.number().nonnegative(),
-  secondShare: z.coerce.number().nonnegative(),
-  date: z.string().min(1),
-});
-
 // Neither salary is ever auto-posted on a guessed date — both land via a
 // real bank transfer only you can confirm actually happened, so both are
 // one-tap "record it" actions used the day it's real, not a recurring
-// rule assuming it. Bills work the same way now (see confirmRuleDue in
+// rule assuming it. Bills work the same way (see confirmRuleDue in
 // src/lib/recurring.ts) — nothing in this app posts a transaction on
 // its own.
-
-const jimAccounts = () =>
-  Promise.all([
-    prisma.account.findFirstOrThrow({ where: { bankName: "IndusInd" } }),
-    prisma.account.findFirstOrThrow({ where: { purpose: "HOUSEHOLD_OPS" } }),
-    prisma.account.findFirstOrThrow({ where: { purpose: "RESERVE" } }),
-    prisma.category.findFirst({ where: { name: "Salary – Jim" } }),
-    prisma.category.findFirst({ where: { name: "Account Transfer" } }),
-  ]);
 
 async function postSalaryAndSweeps(opts: {
   userId: string;
@@ -88,21 +72,38 @@ async function postSalaryAndSweeps(opts: {
   }
 }
 
+const jimSalarySchema = z.object({
+  amount: z.coerce.number().positive(),
+  householdShare: z.coerce.number().nonnegative(),
+  reserveShare: z.coerce.number().nonnegative(),
+  date: z.string().min(1),
+});
+
+// Jim's salary lands in IndusInd, then splits: most of it sweeps to
+// Nichu's Spending (ICICI) as that month's household money, the rest
+// stays as savings in Jim's HDFC (auto-filling Emergency Fund, then
+// Emergency Buffer — the only two goals with a real target).
 export async function recordJimSalaryAction(formData: FormData) {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
-  const parsed = salarySchema.parse({
+  const parsed = jimSalarySchema.parse({
     amount: formData.get("amount"),
     householdShare: formData.get("householdShare"),
-    secondShare: formData.get("reserveShare"),
+    reserveShare: formData.get("reserveShare"),
     date: formData.get("date"),
   });
-  if (parsed.householdShare + parsed.secondShare > parsed.amount + 0.01) {
+  if (parsed.householdShare + parsed.reserveShare > parsed.amount + 0.01) {
     throw new Error("The two shares add up to more than the amount received.");
   }
 
-  const [jimIndusind, nichuIcici, jimHdfc, salaryCategory, transferCategory] = await jimAccounts();
+  const [jimIndusind, nichuIcici, jimHdfc, salaryCategory, transferCategory] = await Promise.all([
+    prisma.account.findFirstOrThrow({ where: { bankName: "IndusInd" } }),
+    prisma.account.findFirstOrThrow({ where: { purpose: "SPENDING" } }),
+    prisma.account.findFirstOrThrow({ where: { purpose: "RESERVE" } }),
+    prisma.category.findFirst({ where: { name: "Salary – Jim" } }),
+    prisma.category.findFirst({ where: { name: "Account Transfer" } }),
+  ]);
 
   await postSalaryAndSweeps({
     userId: session.user.id,
@@ -113,11 +114,8 @@ export async function recordJimSalaryAction(formData: FormData) {
     salaryLabel: "Salary – Jim",
     transferCategoryId: transferCategory?.id,
     sweeps: [
-      { accountId: nichuIcici.id, amount: parsed.householdShare, label: "Jim → Household Ops sweep" },
-      // Reserve share auto-fills Emergency Fund, then Emergency Buffer —
-      // the only two envelopes with real targets, so a waterfall makes
-      // sense here (unlike the goals on the joint savings account).
-      { accountId: jimHdfc.id, amount: parsed.secondShare, label: "Jim → Reserve sweep", waterfall: true },
+      { accountId: nichuIcici.id, amount: parsed.householdShare, label: "Jim → Spending sweep" },
+      { accountId: jimHdfc.id, amount: parsed.reserveShare, label: "Jim → Savings sweep", waterfall: true },
     ],
   });
 
@@ -127,43 +125,81 @@ export async function recordJimSalaryAction(formData: FormData) {
   redirect("/");
 }
 
+const nichuSalarySchema = z.object({
+  amount: z.coerce.number().positive(),
+  date: z.string().min(1),
+});
+
+// Nichu's salary lands straight in Spending (ICICI) — no split needed,
+// it's already the one account every monthly budget and bill is paid
+// from.
 export async function recordNichuSalaryAction(formData: FormData) {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
 
-  const parsed = salarySchema.parse({
+  const parsed = nichuSalarySchema.parse({
     amount: formData.get("amount"),
-    householdShare: formData.get("householdShare"),
-    secondShare: formData.get("jointSavingsShare"),
     date: formData.get("date"),
   });
-  if (parsed.householdShare + parsed.secondShare > parsed.amount + 0.01) {
-    throw new Error("The two shares add up to more than the amount received.");
-  }
 
-  const [nichuHdfc, nichuIcici, nichuSbi, salaryCategory, transferCategory] = await Promise.all([
-    prisma.account.findFirstOrThrow({ where: { bankName: "HDFC", purpose: "INCOME_LANDING" } }),
-    prisma.account.findFirstOrThrow({ where: { purpose: "HOUSEHOLD_OPS" } }),
-    prisma.account.findFirstOrThrow({ where: { purpose: "JOINT_GOALS" } }),
+  const [nichuIcici, salaryCategory] = await Promise.all([
+    prisma.account.findFirstOrThrow({ where: { purpose: "SPENDING" } }),
     prisma.category.findFirst({ where: { name: "Salary – Nichu" } }),
-    prisma.category.findFirst({ where: { name: "Account Transfer" } }),
   ]);
 
-  await postSalaryAndSweeps({
-    userId: session.user.id,
-    landingAccountId: nichuHdfc.id,
-    amount: parsed.amount,
-    date: new Date(parsed.date),
-    salaryCategoryId: salaryCategory?.id,
-    salaryLabel: "Salary – Nichu",
-    transferCategoryId: transferCategory?.id,
-    sweeps: [
-      { accountId: nichuIcici.id, amount: parsed.householdShare, label: "Nichu → Household Ops sweep" },
-      // No waterfall here — the joint savings goals (giving, purchases,
-      // vacation, wedding, …) don't have fixed targets, so this lands as
-      // plain unallocated balance for you to assign by hand.
-      { accountId: nichuSbi.id, amount: parsed.secondShare, label: "Nichu → Joint Savings sweep" },
-    ],
+  await prisma.transaction.create({
+    data: {
+      accountId: nichuIcici.id,
+      direction: "IN",
+      amount: parsed.amount,
+      categoryId: salaryCategory?.id,
+      date: new Date(parsed.date),
+      description: "Salary – Nichu",
+      createdById: session.user.id,
+    },
+  });
+
+  revalidatePath("/");
+  revalidatePath("/accounts");
+  revalidatePath("/reports");
+  redirect("/");
+}
+
+const otherIncomeSchema = z.object({
+  amount: z.coerce.number().positive(),
+  date: z.string().min(1),
+  note: z.string().optional(),
+});
+
+// Irregular income (Nichu's work at her dad's school, cash or bank
+// gifts) — unpredictable in both timing and amount, so there's no
+// recurring rule for it. Lands straight in Spending (ICICI) like a
+// salary, just recorded whenever it actually happens.
+export async function recordOtherIncomeAction(formData: FormData) {
+  const session = await auth();
+  if (!session?.user) throw new Error("Unauthorized");
+
+  const parsed = otherIncomeSchema.parse({
+    amount: formData.get("amount"),
+    date: formData.get("date"),
+    note: formData.get("note") || undefined,
+  });
+
+  const [nichuIcici, category] = await Promise.all([
+    prisma.account.findFirstOrThrow({ where: { purpose: "SPENDING" } }),
+    prisma.category.findFirst({ where: { name: "Other Income" } }),
+  ]);
+
+  await prisma.transaction.create({
+    data: {
+      accountId: nichuIcici.id,
+      direction: "IN",
+      amount: parsed.amount,
+      categoryId: category?.id,
+      date: new Date(parsed.date),
+      description: parsed.note ?? "Other income",
+      createdById: session.user.id,
+    },
   });
 
   revalidatePath("/");

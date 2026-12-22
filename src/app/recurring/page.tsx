@@ -36,10 +36,11 @@ export default async function RecurringPage() {
       <h1 className="text-lg font-semibold text-[var(--ink-primary)]">Recurring bills &amp; transfers</h1>
       <p className="mt-1 text-sm text-[var(--ink-secondary)]">
         Nothing here posts itself — a bank transfer only counts once you confirm it actually
-        happened (below, or on the dashboard). Each bill below still accrues its own reserve
-        quietly in the background (see each account&apos;s page) so the amount is never a
-        surprise, and a WhatsApp reminder can text you the amount before it&apos;s due — set
-        that up per bill in the &quot;Reminder&quot; column.
+        happened (below, or on the dashboard). Electricity, Maintenance, and Wifi quietly accrue
+        their reserve in the background (see the Bills Reserve account) since they&apos;re not due
+        every month; the rest post straight as a budgeted expense when confirmed. A WhatsApp
+        reminder can text you the amount before any of them is due — set that up per bill in the
+        &quot;Reminder&quot; column.
       </p>
 
       {dueBills.length > 0 && (

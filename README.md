@@ -19,14 +19,18 @@ Built with Next.js 16, Prisma, NextAuth, and Recharts.
   lands anywhere from the 10th to the 26th, but it's the same for every bill:
   rent, giving, electricity, whatever — no due date, however certain it looks,
   gets to invent a transaction.
+- **Monthly budgets, tracked live.** Food, Rent, Transport, Giving, and every
+  other day-to-day category has a monthly ceiling — the dashboard always shows
+  what's *left* this month, not the account balance, so "I only have ₹2,000
+  left for Food" is a real number, not a guess.
 - **The only thing that *is* automatic is reserve bookkeeping** — accruing a
-  bit each period toward a bill that's paid every 2-4 months (Electricity,
-  Maintenance, Wifi) or is just due later this month (Rent, giving). That's
-  safe to run on its own because it never claims money moved; it only
-  reshuffles how much of your *already-real* balance counts as spoken for, so
-  your account never shows one lump sum that quietly includes rent money.
-  Jim's reserve share also auto-fills Emergency Fund, then Emergency Buffer,
-  the moment his salary is confirmed — the only two goals with real targets to
+  bit each period toward the three bills that aren't due every month
+  (Electricity, Maintenance, Wifi). That's safe to run on its own because it
+  never claims money moved; it only reshuffles how much of your *already-real*
+  balance counts as spoken for, so the Bills Reserve account never shows one
+  lump sum that quietly includes a bill not due for two more months. Jim's
+  savings share also auto-fills Emergency Fund, then Emergency Buffer, the
+  moment his salary is confirmed — the only two goals with real targets to
   fill toward.
 - **Loans between your own accounts are tracked, not just remembered.** For the
   "we used some savings to cover a gap while Jim's salary was late" months —
@@ -42,16 +46,16 @@ Built with Next.js 16, Prisma, NextAuth, and Recharts.
 - **WhatsApp reminders** for any bill (weekly, monthly, or longer) text the
   amount due to your phone before it's due — see "WhatsApp reminders" below.
 
-## How your accounts are mapped (see the write-up you got in chat for the reasoning)
+## How your accounts are mapped
 
 | Account | Role |
 |---|---|
-| Nichu — HDFC | Income landing (salary in, sweeps straight out) |
-| Nichu — ICICI | Household Ops — everyday spend + all periodic bills |
-| Nichu — SBI | **Joint** Savings & Goals — not personal to either of you. Holds the matured PPF lump (amount unknown — set it once you check) plus every goal with no fixed target: Giving/Seed, Purchase Planning, Vacation, Wedding, Big Purchase, Conference. Hand-allocated whenever a deposit lands. |
-| Jim — IndusInd | Income landing |
-| Jim — HDFC | Reserve — **only** Emergency Fund (₹1L) and Emergency Buffer (₹4L). Jim's reserve share auto-fills these in that order (see "Recording salary" below) since both have real targets. |
-| Jim — SBI | No longer used for anything (its goals moved to the joint SBI account) — worth considering closing. |
+| Nichu — ICICI | **Spending** — every monthly budget (Food, Transport, Leisure) and every month-to-month bill (Rent, Church Giving, Pastor Giving, Cleaning Lady, Car Cleaning) is paid from here. Nichu's salary and any irregular income (school work, gifts) land here directly. |
+| Nichu — HDFC | **Bills Reserve** — only the three bills that aren't due every month: Electricity, Maintenance, Wifi. Each quietly accrues its share between due dates and is paid straight from here, never needing to pass through ICICI. |
+| Nichu — SBI | **Long-term Savings & Goals** — the matured PPF lump (amount unknown — set it once you check) plus every goal with no monthly rhythm: Purchase Planning, Vacation, Wedding, Big Purchase, Conference. Hand-allocated whenever a deposit lands. |
+| Jim — IndusInd | Income landing — his salary lands here, then splits on confirm. |
+| Jim — HDFC | **Family Savings** — the leftover from Jim's salary lands here every month and auto-fills Emergency Fund (₹1L), then Emergency Buffer (₹4L), since those are the only two goals with a real target. |
+| Jim — SBI | Dormant — worth considering closing. |
 
 None of this is hard-coded — every account, category, envelope, and recurring
 rule is just data. Rename, re-purpose, or restructure any of it from the app
@@ -119,12 +123,20 @@ hosting). The simplest free path:
    "change password" step — see Roadmap below, or update directly via
    `npx prisma studio` for now).
 
+### Starting over
+
+`/admin/seed` (same `ADMIN_SEED_SECRET`) also has a "Wipe everything and
+rebuild" button — deletes every account, category, envelope, recurring rule,
+transaction, and loan, then rebuilds the household structure from the current
+code. The two logins are left untouched, so nobody needs new credentials.
+There's no undo, which is the point when you mean to start fresh.
+
 ## WhatsApp reminders
 
 A daily job (`vercel.json` cron → `/api/cron/reminders`, 8pm IST) checks every
 recurring bill with a reminder turned on (Recurring page → the "Reminder"
 column) and texts whoever's configured the amount and which account it's due
-from — e.g. *"🔔 Rent — ₹21,000.00 due today (Household Ops (ICICI))."*
+from — e.g. *"🔔 Rent — ₹21,000.00 due today (Spending (ICICI))."*
 
 It sends via [CallMeBot](https://www.callmebot.com/blog/free-api-whatsapp-messages/),
 a free personal-use WhatsApp API — no business account, no phone verification,

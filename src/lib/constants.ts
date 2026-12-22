@@ -4,9 +4,10 @@
 
 export const ACCOUNT_PURPOSES = {
   INCOME_LANDING: "Income landing",
-  HOUSEHOLD_OPS: "Household ops",
-  RESERVE: "Reserve — Emergency Fund, then Emergency Buffer",
-  JOINT_GOALS: "Joint savings & goals (giving, purchases, vacation, wedding…)",
+  BILLS_RESERVE: "Periodic bills reserve (multi-month accrual)",
+  SPENDING: "Everyday spending — every monthly budget lives here",
+  RESERVE: "Family emergency fund & buffer",
+  LONG_TERM_SAVINGS: "Long-term savings & goals",
   UNUSED: "Unused / dormant — consider closing",
 } as const;
 export type AccountPurpose = keyof typeof ACCOUNT_PURPOSES;
@@ -23,7 +24,6 @@ export type CategoryKind = keyof typeof CATEGORY_KINDS;
 export const ENVELOPE_KINDS = {
   EMERGENCY_FUND: "Emergency Fund",
   EMERGENCY_BUFFER: "Emergency Buffer",
-  GIVING_SEED: "Giving / Seed Fund",
   PURCHASE_PLANNING: "Purchase Planning",
   VACATION: "Vacation",
   WEDDING: "Wedding",

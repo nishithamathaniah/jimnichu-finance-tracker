@@ -21,9 +21,10 @@ function dueNote(nextDueDate: Date): string {
 // out, or a single-purpose long-term account, have nothing to break
 // down — showing the plain balance is clearer than an empty section.
 const REMAINDER_LABEL: Record<string, string> = {
-  HOUSEHOLD_OPS: "Flexible spending (food, fuel, eating out, and everything else)",
+  SPENDING: "Not yet spent on a budgeted category this month",
   RESERVE: "Beyond the Emergency Fund + Buffer targets",
-  JOINT_GOALS: "Not yet assigned to a goal",
+  LONG_TERM_SAVINGS: "Not yet assigned to a goal",
+  BILLS_RESERVE: "Beyond what's earmarked for the periodic bills below",
 };
 
 export default async function AccountDetailPage({

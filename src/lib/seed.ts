@@ -8,7 +8,7 @@ function randomPassword(): string {
 
 // The next occurrence of the given day-of-month — this month if it
 // hasn't happened yet, otherwise next month. Default due date is the
-// 10th for most bills; Mom's SIP is the 5th (see call sites below).
+// 10th for most bills; Cleaning Lady and Car Cleaning are the 1st.
 function nextMonthlyDueOn(day: number, now: Date = new Date()): Date {
   const d = new Date(now.getFullYear(), now.getMonth(), day, 0, 0, 0, 0);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
@@ -18,48 +18,29 @@ function nextMonthlyDueOn(day: number, now: Date = new Date()): Date {
   return d;
 }
 
-// The 1st of the month after next — e.g. subscribing in August gives an
-// October 1st first bill, matching "a new subscription's first payment
-// falls due after a full month of service, billed on the 1st."
-function firstOfMonthAfterNext(): Date {
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() + 2);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
 // The full default category list — used both by the initial seed and by
 // syncDefaultCategories (for adding new defaults to an already-seeded
-// database without re-running the whole seed).
-export const DEFAULT_CATEGORIES: { name: string; kind: string; reportGroup: string }[] = [
-  { name: "Salary – Nichu", kind: "INCOME", reportGroup: "Other" },
-  { name: "Salary – Jim", kind: "INCOME", reportGroup: "Other" },
-  { name: "Other Income", kind: "INCOME", reportGroup: "Other" },
-  { name: "Account Transfer", kind: "TRANSFER", reportGroup: "Other" },
-  { name: "Church Giving", kind: "GIVING", reportGroup: "Giving" },
-  { name: "Giving – Jesu Anna", kind: "GIVING", reportGroup: "Giving" },
-  { name: "Rent", kind: "EXPENSE", reportGroup: "Housing" },
-  { name: "Electricity (EB)", kind: "EXPENSE", reportGroup: "Bills" },
-  { name: "Maintenance", kind: "EXPENSE", reportGroup: "Bills" },
-  { name: "Wifi (ACT)", kind: "EXPENSE", reportGroup: "Bills" },
-  { name: "Drinking Water", kind: "EXPENSE", reportGroup: "Food & Household" },
-  { name: "Water Tanker / Top-up", kind: "EXPENSE", reportGroup: "Food & Household" },
-  { name: "Food Subscription", kind: "EXPENSE", reportGroup: "Food & Household" },
-  { name: "Eating Out / Ordering In", kind: "EXPENSE", reportGroup: "Food & Household" },
-  { name: "Fruits", kind: "EXPENSE", reportGroup: "Food & Household" },
-  { name: "Nuts & Seeds", kind: "EXPENSE", reportGroup: "Food & Household" },
-  { name: "Snacks", kind: "EXPENSE", reportGroup: "Food & Household" },
-  { name: "Desserts", kind: "EXPENSE", reportGroup: "Food & Household" },
-  { name: "Ironing", kind: "EXPENSE", reportGroup: "Personal Care" },
-  { name: "Aloe Vera Gel", kind: "EXPENSE", reportGroup: "Personal Care" },
-  { name: "Fuel", kind: "EXPENSE", reportGroup: "Transport" },
-  { name: "Toll", kind: "EXPENSE", reportGroup: "Transport" },
-  { name: "Car Cleaning", kind: "EXPENSE", reportGroup: "Transport" },
-  { name: "Birthdays & Anniversaries", kind: "EXPENSE", reportGroup: "Occasions" },
-  { name: "Conferences", kind: "EXPENSE", reportGroup: "Occasions" },
-  { name: "Other / Miscellaneous", kind: "EXPENSE", reportGroup: "Other" },
-  { name: "Mom's SIP (Passthrough)", kind: "CUSTODIAL", reportGroup: "Other" },
+// database without re-running the whole seed). monthlyBudget is a live
+// spending ceiling (see src/lib/budgets.ts) for day-to-day categories;
+// null for income/transfers and for the three multi-month bills, which
+// are tracked by accrual envelopes instead (see buildHouseholdStructure).
+const DEFAULT_CATEGORIES: { name: string; kind: string; reportGroup: string; monthlyBudget: number | null }[] = [
+  { name: "Salary – Nichu", kind: "INCOME", reportGroup: "Other", monthlyBudget: null },
+  { name: "Salary – Jim", kind: "INCOME", reportGroup: "Other", monthlyBudget: null },
+  { name: "Other Income", kind: "INCOME", reportGroup: "Other", monthlyBudget: null },
+  { name: "Account Transfer", kind: "TRANSFER", reportGroup: "Other", monthlyBudget: null },
+  { name: "Church Giving", kind: "GIVING", reportGroup: "Giving", monthlyBudget: 5000 },
+  { name: "Pastor Giving", kind: "GIVING", reportGroup: "Giving", monthlyBudget: 5000 },
+  { name: "Rent", kind: "EXPENSE", reportGroup: "Housing", monthlyBudget: 21000 },
+  { name: "Electricity (EB)", kind: "EXPENSE", reportGroup: "Bills", monthlyBudget: null },
+  { name: "Maintenance", kind: "EXPENSE", reportGroup: "Bills", monthlyBudget: null },
+  { name: "Wifi (ACT)", kind: "EXPENSE", reportGroup: "Bills", monthlyBudget: null },
+  { name: "Cleaning Lady", kind: "EXPENSE", reportGroup: "Food & Household", monthlyBudget: 4500 },
+  { name: "Food", kind: "EXPENSE", reportGroup: "Food & Household", monthlyBudget: 12000 },
+  { name: "Car Cleaning", kind: "EXPENSE", reportGroup: "Transport", monthlyBudget: 2000 },
+  { name: "Transport (Fuel & Toll)", kind: "EXPENSE", reportGroup: "Transport", monthlyBudget: 1500 },
+  { name: "Leisure / Shopping", kind: "EXPENSE", reportGroup: "Other", monthlyBudget: 2000 },
+  { name: "Other / Miscellaneous", kind: "EXPENSE", reportGroup: "Other", monthlyBudget: null },
 ];
 
 export type SeedResult =
@@ -108,76 +89,60 @@ export async function syncDefaultCategories(prisma: PrismaClient): Promise<{ add
   return { added: missing.map((def) => def.name) };
 }
 
-// Shared by prisma/seed.ts (local/CLI) and /api/admin/seed (triggering a
-// production seed from somewhere that *can* reach the database, since
-// most of the app's own account creation uses plain `create` rather than
-// `upsert` — running this twice would duplicate accounts/categories/
-// envelopes/rules. Bailing out whenever any user already exists keeps
-// it safe to call more than once by accident.
-export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
-  const existing = await prisma.user.count();
-  if (existing > 0) {
-    return { alreadySeeded: true };
-  }
-
-  // --- Users ---------------------------------------------------------
-  const nichuPassword = process.env.SEED_NICHU_PASSWORD ?? randomPassword();
-  const jimPassword = process.env.SEED_JIM_PASSWORD ?? randomPassword();
-
-  const nichu = await prisma.user.create({
-    data: {
-      name: "Nichu",
-      email: "nishithamathaniah@gmail.com",
-      passwordHash: await bcrypt.hash(nichuPassword, 12),
-    },
-  });
-
-  const jim = await prisma.user.create({
-    data: {
-      name: "Jim",
-      email: "jim@example.com", // TODO: change to Jim's real email after first login
-      passwordHash: await bcrypt.hash(jimPassword, 12),
-    },
-  });
-
+// Everything below Users: the account/category/envelope/recurring-rule
+// structure for the household, built fresh for a given Nichu + Jim user
+// pair. Shared by seedDatabase (brand-new database) and resetAllData
+// (wipe and rebuild, keeping the existing two logins).
+async function buildHouseholdStructure(
+  prisma: PrismaClient,
+  nichu: { id: string },
+  jim: { id: string },
+) {
   // --- Accounts --------------------------------------------------------
-  // Nichu's salary lands here — no recurring rule targets it, since it's
-  // a manual transfer confirmed via /income/nichu-salary, not an
-  // automatic one (see that action).
-  await prisma.account.create({
-    data: {
-      ownerId: nichu.id,
-      bankName: "HDFC",
-      nickname: "Salary Landing (HDFC)",
-      purpose: "INCOME_LANDING",
-      sortOrder: 1,
-    },
-  });
+  // Nichu's salary and any irregular income (her dad's school work,
+  // gifts) land straight here — this is the one account every monthly
+  // budget and every bill payment comes out of, so "what's left in
+  // Food this month" always means what's really spendable.
   const nichuIcici = await prisma.account.create({
     data: {
       ownerId: nichu.id,
       bankName: "ICICI",
-      nickname: "Household Ops (ICICI)",
-      purpose: "HOUSEHOLD_OPS",
+      nickname: "Spending (ICICI)",
+      purpose: "SPENDING",
       sortOrder: 2,
     },
   });
-  // Joint — not personal to either of you. Holds the matured PPF lump
-  // (amount unknown, set it via opening balance once you check) plus
-  // every goal that doesn't have a fixed target: giving/seed, purchase
-  // planning, vacation, wedding, big purchase, conferences.
+  // Holds only the three bills that aren't due every month (Electricity,
+  // Maintenance, Wifi) — each accrues its share automatically between
+  // due dates, so the money for a bill not due for another two months
+  // never looks like spare cash. Paid directly from here when due; it
+  // never needs to pass through ICICI first.
+  const nichuHdfc = await prisma.account.create({
+    data: {
+      ownerId: nichu.id,
+      bankName: "HDFC",
+      nickname: "Bills Reserve (HDFC)",
+      purpose: "BILLS_RESERVE",
+      sortOrder: 1,
+    },
+  });
+  // Long-term, not month-to-month: the matured PPF lump (set the real
+  // amount via opening balance once you check it) plus every goal with
+  // no monthly rhythm — vacation, wedding, a big purchase, a conference.
   const nichuSbi = await prisma.account.create({
     data: {
       ownerId: nichu.id,
       bankName: "SBI",
-      nickname: "Joint Savings & Goals (SBI)",
-      purpose: "JOINT_GOALS",
+      nickname: "Long-term Savings & Goals (SBI)",
+      purpose: "LONG_TERM_SAVINGS",
       sortOrder: 3,
     },
   });
   // Jim's salary lands here — no recurring rule targets it, since its
-  // date isn't predictable; see actions/income.ts's recordJimSalaryAction.
-  await prisma.account.create({
+  // date isn't predictable (10th-26th); see recordJimSalaryAction. On
+  // confirm, it splits: most of it sweeps to Nichu's ICICI as that
+  // month's household spending money, the rest stays here as savings.
+  const jimIndusind = await prisma.account.create({
     data: {
       ownerId: jim.id,
       bankName: "IndusInd",
@@ -186,20 +151,19 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
       sortOrder: 4,
     },
   });
-  // Joint emergency money — arrives here, auto-fills Emergency Fund
-  // (₹1L) first, then overflows into Emergency Buffer (₹4L). See
-  // recordJimSalaryAction / src/lib/waterfall.ts.
+  // The family's savings pot — Jim's salary leftover lands here every
+  // month and auto-fills Emergency Fund (₹1L) first, then Emergency
+  // Buffer (₹4L), since those are the only two goals with a real target.
   const jimHdfc = await prisma.account.create({
     data: {
       ownerId: jim.id,
       bankName: "HDFC",
-      nickname: "Reserve — Emergency Fund & Buffer (HDFC)",
+      nickname: "Family Savings (HDFC)",
       purpose: "RESERVE",
       sortOrder: 5,
     },
   });
-  // No longer holds any goals (those moved to the joint SBI account) —
-  // nothing left to do with this one; worth considering closing it.
+  // Dormant — nothing left to do with this one; worth considering closing.
   await prisma.account.create({
     data: {
       ownerId: jim.id,
@@ -220,59 +184,43 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
   }
 
   // --- Envelopes --------------------------------------------------------
-  // Jim's HDFC holds ONLY the two emergency pots — both have real
-  // targets, so an incoming lump sum can be auto-filled in this order
-  // (see distributeWaterfall): Emergency Fund tops up to ₹1L first,
-  // then anything left over goes to Emergency Buffer up to ₹4L.
+  // Jim's HDFC: the two emergency pots, auto-filled in this order
+  // (see distributeWaterfall) since both have a real target.
   await prisma.envelope.create({
     data: { name: "Emergency Fund", kind: "EMERGENCY_FUND", accountId: jimHdfc.id, targetAmount: 100000, sortOrder: 1 },
   });
   await prisma.envelope.create({
     data: { name: "Emergency Buffer", kind: "EMERGENCY_BUFFER", accountId: jimHdfc.id, targetAmount: 400000, sortOrder: 2 },
   });
-  // The joint SBI account holds every goal without a fixed target —
-  // these stay hand-allocated (Goals page) since there's no target to
-  // auto-fill toward.
+  // Nichu's SBI: every long-horizon goal, hand-allocated since none of
+  // them have a monthly rhythm or a fixed target to auto-fill toward.
   await prisma.envelope.create({
-    data: { name: "Giving / Seed Fund", kind: "GIVING_SEED", accountId: nichuSbi.id, sortOrder: 1 },
+    data: { name: "Purchase Planning", kind: "PURCHASE_PLANNING", accountId: nichuSbi.id, sortOrder: 1 },
   });
   await prisma.envelope.create({
-    data: { name: "Purchase Planning", kind: "PURCHASE_PLANNING", accountId: nichuSbi.id, sortOrder: 2 },
+    data: { name: "Vacation Fund", kind: "VACATION", accountId: nichuSbi.id, sortOrder: 2 },
   });
   await prisma.envelope.create({
-    data: { name: "Vacation Fund", kind: "VACATION", accountId: nichuSbi.id, sortOrder: 3 },
+    data: { name: "Wedding Fund", kind: "WEDDING", accountId: nichuSbi.id, sortOrder: 3 },
   });
   await prisma.envelope.create({
-    data: { name: "Wedding Fund", kind: "WEDDING", accountId: nichuSbi.id, sortOrder: 4 },
+    data: { name: "Big Purchase Fund", kind: "BIG_PURCHASE", accountId: nichuSbi.id, sortOrder: 4 },
   });
   await prisma.envelope.create({
-    data: { name: "Big Purchase Fund", kind: "BIG_PURCHASE", accountId: nichuSbi.id, sortOrder: 5 },
+    data: { name: "Conference Fund", kind: "CONFERENCE", accountId: nichuSbi.id, sortOrder: 5 },
   });
-  await prisma.envelope.create({
-    data: { name: "Conference Fund", kind: "CONFERENCE", accountId: nichuSbi.id, sortOrder: 6 },
-  });
-  // One envelope per periodic bill — each self-manages: it accrues its
-  // monthly share automatically and drains itself when the bill is
-  // actually paid, so every account always shows exactly what its money
-  // is earmarked for (see src/lib/recurring.ts).
+  // Nichu's HDFC: one envelope per multi-month bill — each quietly
+  // accrues its monthly share and drains itself when the real bill is
+  // paid, so this account always shows exactly what it's set aside for.
   const billEnvelopes: Record<string, { id: string }> = {};
   const billEnvelopeDefs = [
-    { key: "rent", name: "Rent", sortOrder: 9 },
-    { key: "churchGiving", name: "Church Giving", sortOrder: 10 },
-    { key: "jesuAnnaGiving", name: "Giving – Jesu Anna", sortOrder: 11 },
-    { key: "electricity", name: "Electricity (EB)", sortOrder: 12 },
-    { key: "maintenance", name: "Maintenance", sortOrder: 13 },
-    { key: "wifi", name: "Wifi (ACT)", sortOrder: 14 },
-    { key: "carCleaning", name: "Car Cleaning", sortOrder: 15 },
+    { key: "electricity", name: "Electricity (EB)", sortOrder: 1 },
+    { key: "maintenance", name: "Maintenance", sortOrder: 2 },
+    { key: "wifi", name: "Wifi (ACT)", sortOrder: 3 },
   ];
   for (const def of billEnvelopeDefs) {
     billEnvelopes[def.key] = await prisma.envelope.create({
-      data: {
-        name: def.name,
-        kind: "PERIODIC_BILL",
-        accountId: nichuIcici.id,
-        sortOrder: def.sortOrder,
-      },
+      data: { name: def.name, kind: "PERIODIC_BILL", accountId: nichuHdfc.id, sortOrder: def.sortOrder },
     });
   }
 
@@ -280,14 +228,62 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
   // Neither salary is a recurring rule — both require a real bank
   // transfer only a person can confirm actually happened, so both are
   // recorded on demand: /income/nichu-salary and /income/jim-salary.
-  // Jim's is additionally unpredictable in timing (10th-26th); Nichu's
-  // lands reliably on the 1st but is still a manual transfer, not an
-  // automatic one, so it gets the same honest treatment.
 
-  // Household bills (all out of ICICI). Real due dates: the 10th of the
-  // month by default, except Mom's SIP (5th) and Car Cleaning (1st).
-  // notifyEnabled bills text the amount due via WhatsApp — see
-  // src/lib/reminders.ts and the daily cron in src/app/api/cron/reminders.
+  // The three bills that aren't due every month: accrue on Nichu's HDFC,
+  // paid from there directly when due. notifyEnabled bills text the
+  // amount due via WhatsApp — see src/lib/reminders.ts.
+  await prisma.recurringRule.create({
+    data: {
+      name: "Electricity (EB)",
+      direction: "OUT",
+      amount: 3500,
+      accrualAmount: 1750,
+      frequencyUnit: "MONTH",
+      frequencyCount: 2,
+      nextDueDate: nextMonthlyDueOn(10),
+      categoryId: categories["Electricity (EB)"].id,
+      sourceAccountId: nichuHdfc.id,
+      envelopeId: billEnvelopes.electricity.id,
+      notifyEnabled: true,
+      notifyDaysBefore: 0,
+    },
+  });
+  await prisma.recurringRule.create({
+    data: {
+      name: "Maintenance",
+      direction: "OUT",
+      amount: 9231,
+      accrualAmount: 3077,
+      frequencyUnit: "MONTH",
+      frequencyCount: 3,
+      nextDueDate: nextMonthlyDueOn(10),
+      categoryId: categories["Maintenance"].id,
+      sourceAccountId: nichuHdfc.id,
+      envelopeId: billEnvelopes.maintenance.id,
+      notifyEnabled: true,
+      notifyDaysBefore: 0,
+    },
+  });
+  await prisma.recurringRule.create({
+    data: {
+      name: "Wifi (ACT)",
+      direction: "OUT",
+      amount: 5422.4,
+      accrualAmount: 1355.6,
+      frequencyUnit: "MONTH",
+      frequencyCount: 4,
+      nextDueDate: nextMonthlyDueOn(10),
+      categoryId: categories["Wifi (ACT)"].id,
+      sourceAccountId: nichuHdfc.id,
+      envelopeId: billEnvelopes.wifi.id,
+      notifyEnabled: true,
+      notifyDaysBefore: 0,
+    },
+  });
+
+  // Every-month bills: paid straight out of ICICI, no envelope — once
+  // confirmed paid, the plain expense transaction is what the Food-style
+  // "remaining this month" view already counts against the budget above.
   await prisma.recurringRule.create({
     data: {
       name: "Rent",
@@ -299,7 +295,6 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
       nextDueDate: nextMonthlyDueOn(10),
       categoryId: categories["Rent"].id,
       sourceAccountId: nichuIcici.id,
-      envelopeId: billEnvelopes.rent.id,
       notifyEnabled: true,
       notifyDaysBefore: 0,
     },
@@ -315,121 +310,131 @@ export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
       nextDueDate: nextMonthlyDueOn(10),
       categoryId: categories["Church Giving"].id,
       sourceAccountId: nichuIcici.id,
-      envelopeId: billEnvelopes.churchGiving.id,
       notifyEnabled: true,
       notifyDaysBefore: 0,
     },
   });
   await prisma.recurringRule.create({
     data: {
-      name: "Giving – Jesu Anna",
+      name: "Pastor Giving",
       direction: "OUT",
       amount: 5000,
       accrualAmount: 5000,
       frequencyUnit: "MONTH",
       frequencyCount: 1,
       nextDueDate: nextMonthlyDueOn(10),
-      categoryId: categories["Giving – Jesu Anna"].id,
+      categoryId: categories["Pastor Giving"].id,
       sourceAccountId: nichuIcici.id,
-      envelopeId: billEnvelopes.jesuAnnaGiving.id,
       notifyEnabled: true,
       notifyDaysBefore: 0,
     },
   });
   await prisma.recurringRule.create({
     data: {
-      name: "Electricity (EB)",
+      name: "Cleaning Lady",
       direction: "OUT",
-      amount: 3500,
-      accrualAmount: 1750,
-      frequencyUnit: "MONTH",
-      frequencyCount: 2,
-      nextDueDate: nextMonthlyDueOn(10),
-      categoryId: categories["Electricity (EB)"].id,
-      sourceAccountId: nichuIcici.id,
-      envelopeId: billEnvelopes.electricity.id,
-      notifyEnabled: true,
-      notifyDaysBefore: 0,
-    },
-  });
-  await prisma.recurringRule.create({
-    data: {
-      name: "Maintenance",
-      direction: "OUT",
-      amount: 9222,
-      accrualAmount: 3074,
-      frequencyUnit: "MONTH",
-      frequencyCount: 3,
-      nextDueDate: nextMonthlyDueOn(10),
-      categoryId: categories["Maintenance"].id,
-      sourceAccountId: nichuIcici.id,
-      envelopeId: billEnvelopes.maintenance.id,
-      notifyEnabled: true,
-      notifyDaysBefore: 0,
-    },
-  });
-  await prisma.recurringRule.create({
-    data: {
-      name: "Wifi (ACT)",
-      direction: "OUT",
-      amount: 4067.46,
-      accrualAmount: 1016.87,
-      frequencyUnit: "MONTH",
-      frequencyCount: 4,
-      nextDueDate: nextMonthlyDueOn(10),
-      categoryId: categories["Wifi (ACT)"].id,
-      sourceAccountId: nichuIcici.id,
-      envelopeId: billEnvelopes.wifi.id,
-      notifyEnabled: true,
-      notifyDaysBefore: 0,
-    },
-  });
-  await prisma.recurringRule.create({
-    data: {
-      name: "Mom's SIP (Passthrough)",
-      direction: "OUT",
-      amount: 5000,
-      accrualAmount: 5000,
+      amount: 4500,
+      accrualAmount: 4500,
       frequencyUnit: "MONTH",
       frequencyCount: 1,
-      nextDueDate: nextMonthlyDueOn(5),
-      categoryId: categories["Mom's SIP (Passthrough)"].id,
+      nextDueDate: nextMonthlyDueOn(1),
+      categoryId: categories["Cleaning Lady"].id,
       sourceAccountId: nichuIcici.id,
-      isCustodial: true,
+      notifyEnabled: true,
+      notifyDaysBefore: 0,
     },
   });
-
-  // New from this month: a car cleaning subscription. First bill lands
-  // a full month after subscribing (1st of the month after next), with
-  // a reminder the evening before — "start the reminder from September
-  // end" for an October 1st bill, generalized to whenever this is seeded.
   await prisma.recurringRule.create({
     data: {
       name: "Car Cleaning",
       direction: "OUT",
-      amount: 1000,
-      accrualAmount: 1000,
+      amount: 2000,
+      accrualAmount: 2000,
       frequencyUnit: "MONTH",
       frequencyCount: 1,
-      nextDueDate: firstOfMonthAfterNext(),
+      nextDueDate: nextMonthlyDueOn(1),
       categoryId: categories["Car Cleaning"].id,
       sourceAccountId: nichuIcici.id,
-      envelopeId: billEnvelopes.carCleaning.id,
       notifyEnabled: true,
-      notifyDaysBefore: 1,
+      notifyDaysBefore: 0,
     },
   });
 
-  // Food subscription (weekly lunch for Nichu + dinner for both) isn't
-  // seeded yet — its amount wasn't given. Once you have it, this becomes:
-  //   direction: "OUT", frequencyUnit: "WEEK", frequencyCount: 1,
-  //   nextDueDate: <next Sunday>, notifyEnabled: true, notifyDaysBefore: 0,
-  //   envelopeId: <a new PERIODIC_BILL envelope on Household Ops>
-  // Add it from the Recurring page, or tell me the amount and I'll seed it.
+  // Food, Transport, Leisure/Shopping, and Other Income have no fixed
+  // due date or amount — just add them from the Transaction form as
+  // they happen; their "remaining this month" is tracked live from
+  // whatever's been logged against the category (see src/lib/budgets.ts).
+
+  return { nichuIcici, nichuHdfc, nichuSbi, jimIndusind, jimHdfc };
+}
+
+// Shared by prisma/seed.ts (local/CLI) and /api/admin/seed (triggering a
+// production seed from somewhere that *can* reach the database). Bails
+// out whenever any user already exists, so it's safe to call more than
+// once by accident — it never touches an already-seeded database.
+export async function seedDatabase(prisma: PrismaClient): Promise<SeedResult> {
+  const existing = await prisma.user.count();
+  if (existing > 0) {
+    return { alreadySeeded: true };
+  }
+
+  const nichuPassword = process.env.SEED_NICHU_PASSWORD ?? randomPassword();
+  const jimPassword = process.env.SEED_JIM_PASSWORD ?? randomPassword();
+
+  const nichu = await prisma.user.create({
+    data: {
+      name: "Nichu",
+      email: "nishithamathaniah@gmail.com",
+      passwordHash: await bcrypt.hash(nichuPassword, 12),
+    },
+  });
+
+  const jim = await prisma.user.create({
+    data: {
+      name: "Jim",
+      email: "jim@example.com", // TODO: change to Jim's real email after first login
+      passwordHash: await bcrypt.hash(jimPassword, 12),
+    },
+  });
+
+  await buildHouseholdStructure(prisma, nichu, jim);
 
   return {
     alreadySeeded: false,
     nichu: { email: nichu.email, password: nichuPassword },
     jim: { email: jim.email, password: jimPassword },
   };
+}
+
+export type ResetAllDataResult =
+  | { ok: true; nichuEmail: string; jimEmail: string }
+  | { ok: false; error: string };
+
+// A full rebuild for a household that's already seeded: deletes every
+// account, category, envelope (and its entries), recurring rule,
+// transaction, and loan — then rebuilds all of it fresh from
+// DEFAULT_CATEGORIES / buildHouseholdStructure. The two User rows (and
+// their passwords) are left untouched, so both logins keep working.
+// Deletes run child-table-first to satisfy foreign keys; there's no
+// undo, which is the whole point when asked to start over.
+export async function resetAllData(prisma: PrismaClient): Promise<ResetAllDataResult> {
+  const users = await prisma.user.findMany({ orderBy: { createdAt: "asc" } });
+  const nichu = users.find((u) => u.name === "Nichu");
+  const jim = users.find((u) => u.name === "Jim");
+  if (!nichu || !jim) {
+    return { ok: false, error: "Couldn't find both a 'Nichu' and a 'Jim' user — nothing was changed." };
+  }
+
+  await prisma.loanEntry.deleteMany({});
+  await prisma.envelopeEntry.deleteMany({});
+  await prisma.transaction.deleteMany({});
+  await prisma.loan.deleteMany({});
+  await prisma.recurringRule.deleteMany({});
+  await prisma.envelope.deleteMany({});
+  await prisma.account.deleteMany({});
+  await prisma.category.deleteMany({});
+
+  await buildHouseholdStructure(prisma, nichu, jim);
+
+  return { ok: true, nichuEmail: nichu.email, jimEmail: jim.email };
 }

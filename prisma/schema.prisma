@@ -64,6 +64,13 @@ model Category {
   // a spend-by-category chart stays under the ~8 series a person can read
   // at a glance, while this table still lists every category by its exact name.
   reportGroup String   @default("Other")
+  // A monthly spending ceiling for day-to-day categories (Food, Transport,
+  // Leisure, …) — null for categories that don't work that way (income,
+  // transfers, bills already tracked via an accrual Envelope). Unlike an
+  // Envelope, this never accrues or carries a balance: "remaining this
+  // month" is always monthlyBudget minus this calendar month's spend on
+  // this category (see src/lib/budgets.ts), freshly reset every month.
+  monthlyBudget Float?
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
 

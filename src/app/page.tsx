@@ -6,20 +6,23 @@ import {
   hasRecordedNichuSalaryThisMonth,
   getOpenLoans,
 } from "@/lib/queries";
+import { getMonthlyBudgetStatus } from "@/lib/budgets";
 import { getDueRules } from "@/lib/recurring";
 import { formatMoney } from "@/lib/format";
 import { StatTile } from "@/components/stat-tile";
 import { AccountCard } from "@/components/account-card";
 import { SyncOnLoad } from "@/components/sync-on-load";
 import { DueBills } from "@/components/due-bills";
+import { BudgetMeter } from "@/components/budget-meter";
 
-// Deliberately minimal: net worth, each account's status, and anything
-// that needs your attention right now. Spend charts, the recurring-bill
-// list, goal progress, and transaction history all still exist — one
-// click away on Reports / Recurring / Goals / each account's own page —
-// rather than competing for space on the page you open every day.
+// Deliberately minimal: net worth, each account's status, what's left to
+// spend this month, and anything that needs your attention right now.
+// Spend charts, the recurring-bill list, goal progress, and transaction
+// history all still exist — one click away on Reports / Recurring /
+// Goals / each account's own page — rather than competing for space on
+// the page you open every day.
 export default async function DashboardPage() {
-  const [{ accounts, balances, unallocated, netWorth }, summary, jimDone, nichuDone, openLoans, dueRules] =
+  const [{ accounts, balances, unallocated, netWorth }, summary, jimDone, nichuDone, openLoans, dueRules, budgets] =
     await Promise.all([
       getDashboardData(),
       getMonthSummary(0),
@@ -27,6 +30,7 @@ export default async function DashboardPage() {
       hasRecordedNichuSalaryThisMonth(),
       getOpenLoans(),
       getDueRules(),
+      getMonthlyBudgetStatus(),
     ]);
 
   const dueBills = dueRules.map((r) => ({
@@ -61,8 +65,30 @@ export default async function DashboardPage() {
           >
             + Transfer
           </Link>
+          <Link
+            href="/income/other"
+            className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm text-[var(--ink-primary)] hover:bg-[var(--border)]"
+          >
+            + Other income
+          </Link>
         </div>
       </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <StatTile label="Net worth (all banks)" value={formatMoney(netWorth)} />
+        <StatTile label="Income this month" value={formatMoney(summary.income)} />
+        <StatTile label="Spent this month" value={formatMoney(summary.expense)} />
+      </div>
+
+      <section className="mt-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <h2 className="text-sm font-semibold text-[var(--ink-primary)]">This month&apos;s budgets</h2>
+        <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+          What&apos;s left to spend, by category — not the account balance.
+        </p>
+        <div className="mt-2">
+          <BudgetMeter categories={budgets} />
+        </div>
+      </section>
 
       {unrecorded.length > 0 && (
         <div className="mt-4 rounded-xl border border-[var(--series-4)] bg-[var(--series-4)]/10 px-4 py-3 text-sm text-[var(--ink-primary)]">
@@ -98,12 +124,6 @@ export default async function DashboardPage() {
           </Link>
         </div>
       )}
-
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatTile label="Net worth (all banks)" value={formatMoney(netWorth)} />
-        <StatTile label="Income this month" value={formatMoney(summary.income)} />
-        <StatTile label="Spent this month" value={formatMoney(summary.expense)} />
-      </div>
 
       <section className="mt-8 pb-12">
         <h2 className="text-sm font-semibold text-[var(--ink-primary)]">Accounts</h2>
