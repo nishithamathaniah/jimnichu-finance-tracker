@@ -85,7 +85,7 @@ export default async function RecurringPage() {
                       defaultValue={r.nextDueDate.toISOString().slice(0, 10)}
                       className="rounded border border-[var(--border)] bg-transparent px-1.5 py-0.5 text-xs text-[var(--ink-primary)]"
                     />
-                    <button type="submit" className="text-xs text-[var(--series-1)] underline">
+                    <button type="submit" className="text-xs text-[var(--ink-primary)] underline">
                       Save
                     </button>
                   </form>
@@ -101,7 +101,7 @@ export default async function RecurringPage() {
                     <button
                       type="submit"
                       className={`text-xs underline ${
-                        r.notifyEnabled ? "text-[var(--series-1)]" : "text-[var(--ink-muted)]"
+                        r.notifyEnabled ? "text-[var(--ink-primary)]" : "text-[var(--ink-muted)]"
                       }`}
                     >
                       {r.notifyEnabled

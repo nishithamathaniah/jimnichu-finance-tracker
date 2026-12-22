@@ -15,7 +15,7 @@ export function NavBar({ userName }: { userName: string }) {
     <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)]">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <div className="flex items-center gap-6">
-          <span className="text-sm font-semibold text-[var(--ink-primary)]">
+          <span className="font-display text-base font-medium tracking-tight text-[var(--ink-primary)]">
             Jim &amp; Nichu
           </span>
           <nav className="flex items-center gap-1">

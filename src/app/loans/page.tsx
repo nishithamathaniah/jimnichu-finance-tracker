@@ -31,13 +31,13 @@ export default async function LoansPage() {
           <h2 className="text-sm font-semibold text-[var(--ink-primary)]">Owed right now</h2>
           <div className="mt-3 flex flex-col gap-3">
             {open.map((loan) => (
-              <div key={loan.id} className="rounded-xl border border-[var(--series-4)] bg-[var(--surface)] p-4">
+              <div key={loan.id} className="rounded-xl border border-[var(--status-warning)] bg-[var(--surface)] p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm text-[var(--ink-primary)]">
                     <span className="font-medium">{loan.borrowerAccount.nickname}</span> owes{" "}
                     <span className="font-medium">{loan.lenderAccount.nickname}</span>
                   </p>
-                  <p className="text-lg font-semibold text-[var(--series-4)]">
+                  <p className="text-lg font-semibold text-[var(--status-warning)]">
                     {formatMoney(loan.outstanding)}
                   </p>
                 </div>
@@ -56,7 +56,7 @@ export default async function LoansPage() {
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-[var(--series-1)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+                    className="rounded-lg bg-[var(--ink-primary)] text-[var(--page)] px-3 py-1.5 text-sm font-medium hover:opacity-90"
                   >
                     Reimburse
                   </button>
@@ -136,7 +136,7 @@ export default async function LoansPage() {
           </label>
           <button
             type="submit"
-            className="mt-2 rounded-lg bg-[var(--series-1)] px-4 py-2 text-sm font-medium text-white hover:opacity-90 sm:col-span-2"
+            className="mt-2 rounded-lg bg-[var(--ink-primary)] text-[var(--page)] px-4 py-2 text-sm font-medium hover:opacity-90 sm:col-span-2"
           >
             Record loan
           </button>

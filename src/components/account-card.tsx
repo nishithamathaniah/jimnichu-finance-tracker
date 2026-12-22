@@ -30,7 +30,7 @@ export function AccountCard({
   return (
     <Link
       href={`/accounts/${id}`}
-      className="block rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:border-[var(--series-1)]"
+      className="card-shadow block rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition hover:-translate-y-0.5 hover:border-[var(--ink-primary)]"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
@@ -48,23 +48,23 @@ export function AccountCard({
 
       {hasEarmarked ? (
         <>
-          <p className="mt-3 text-xl font-semibold text-[var(--ink-primary)]">
+          <p className="font-display mt-4 text-2xl font-medium tracking-tight text-[var(--ink-primary)]">
             {formatMoney(availableToSpend as number)}
           </p>
           <p className="text-[10px] uppercase tracking-wide text-[var(--ink-muted)]">
             Available to spend
           </p>
-          <p className="mt-1 text-xs text-[var(--series-4)]">
+          <p className="mt-1.5 text-xs text-[var(--ink-secondary)]">
             {formatMoney(balance)} in the account · {formatMoney(earmarked)} already earmarked
           </p>
         </>
       ) : (
-        <p className="mt-3 text-xl font-semibold text-[var(--ink-primary)]">
+        <p className="font-display mt-4 text-2xl font-medium tracking-tight text-[var(--ink-primary)]">
           {formatMoney(balance)}
         </p>
       )}
 
-      <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+      <p className="mt-2 text-xs text-[var(--ink-secondary)]">
         {ACCOUNT_PURPOSES[purpose as AccountPurpose] ?? purpose}
       </p>
     </Link>

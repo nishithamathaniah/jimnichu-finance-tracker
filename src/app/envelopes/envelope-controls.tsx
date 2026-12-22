@@ -16,7 +16,7 @@ export function EnvelopeControls({
     <div className="mt-3">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="text-xs text-[var(--series-1)] underline"
+        className="text-xs text-[var(--ink-primary)] underline"
       >
         {open ? "Hide" : "Allocate / adjust"}
       </button>

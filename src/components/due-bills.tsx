@@ -16,7 +16,7 @@ export function DueBills({ bills }: { bills: DueBill[] }) {
   if (bills.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-[var(--series-4)] bg-[var(--series-4)]/10 px-4 py-3">
+    <div className="flex flex-col gap-2 rounded-xl border border-[var(--status-warning)] bg-[var(--status-warning)]/10 px-4 py-3">
       <p className="text-sm font-medium text-[var(--ink-primary)]">
         {bills.length} bill{bills.length > 1 ? "s" : ""} due — confirm once you&apos;ve actually
         paid
@@ -49,7 +49,7 @@ export function DueBills({ bills }: { bills: DueBill[] }) {
             />
             <button
               type="submit"
-              className="rounded-lg bg-[var(--series-1)] px-3 py-1 text-xs font-medium text-white hover:opacity-90"
+              className="rounded-lg bg-[var(--ink-primary)] text-[var(--page)] px-3 py-1 text-xs font-medium hover:opacity-90"
             >
               Mark as paid
             </button>

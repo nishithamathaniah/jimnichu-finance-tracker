@@ -45,7 +45,7 @@ export function OtherIncomeForm() {
 
       <button
         type="submit"
-        className="mt-2 rounded-lg bg-[var(--series-1)] px-4 py-2 font-medium text-white hover:opacity-90"
+        className="mt-2 rounded-lg bg-[var(--ink-primary)] text-[var(--page)] px-4 py-2 font-medium hover:opacity-90"
       >
         Save
       </button>

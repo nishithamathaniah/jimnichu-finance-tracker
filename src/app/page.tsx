@@ -14,6 +14,7 @@ import { AccountCard } from "@/components/account-card";
 import { SyncOnLoad } from "@/components/sync-on-load";
 import { DueBills } from "@/components/due-bills";
 import { BudgetMeter } from "@/components/budget-meter";
+import { QuickAddMenu } from "@/components/quick-add-menu";
 
 // Deliberately minimal: net worth, each account's status, what's left to
 // spend this month, and anything that needs your attention right now.
@@ -51,27 +52,10 @@ export default async function DashboardPage() {
       <SyncOnLoad />
 
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-[var(--ink-primary)]">Dashboard</h1>
-        <div className="flex gap-2">
-          <Link
-            href="/transactions/new"
-            className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm text-[var(--ink-primary)] hover:bg-[var(--border)]"
-          >
-            + Transaction
-          </Link>
-          <Link
-            href="/transfers/new"
-            className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm text-[var(--ink-primary)] hover:bg-[var(--border)]"
-          >
-            + Transfer
-          </Link>
-          <Link
-            href="/income/other"
-            className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm text-[var(--ink-primary)] hover:bg-[var(--border)]"
-          >
-            + Other income
-          </Link>
-        </div>
+        <h1 className="font-display text-2xl font-medium tracking-tight text-[var(--ink-primary)]">
+          Dashboard
+        </h1>
+        <QuickAddMenu />
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -80,8 +64,8 @@ export default async function DashboardPage() {
         <StatTile label="Spent this month" value={formatMoney(summary.expense)} />
       </div>
 
-      <section className="mt-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-        <h2 className="text-sm font-semibold text-[var(--ink-primary)]">This month&apos;s budgets</h2>
+      <section className="card-shadow mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <h2 className="font-display text-base font-medium text-[var(--ink-primary)]">This month&apos;s budgets</h2>
         <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
           What&apos;s left to spend, by category — not the account balance.
         </p>
@@ -91,11 +75,11 @@ export default async function DashboardPage() {
       </section>
 
       {unrecorded.length > 0 && (
-        <div className="mt-4 rounded-xl border border-[var(--series-4)] bg-[var(--series-4)]/10 px-4 py-3 text-sm text-[var(--ink-primary)]">
+        <div className="mt-4 rounded-xl border border-[var(--status-warning)] bg-[var(--status-warning)]/10 px-4 py-3 text-sm text-[var(--ink-primary)]">
           {unrecorded.map((item, i) => (
             <span key={item.href}>
               {i > 0 && " · "}
-              <Link href={item.href} className="font-medium text-[var(--series-1)] underline">
+              <Link href={item.href} className="font-medium text-[var(--ink-primary)] underline">
                 Record {item.label}
               </Link>
             </span>
@@ -116,17 +100,17 @@ export default async function DashboardPage() {
           {openLoans.map((loan) => (
             <p key={loan.id} className="text-[var(--ink-secondary)]">
               {loan.borrowerAccount.nickname} owes {loan.lenderAccount.nickname}{" "}
-              <span className="font-medium text-[var(--series-4)]">{formatMoney(loan.outstanding)}</span>
+              <span className="font-medium text-[var(--status-warning)]">{formatMoney(loan.outstanding)}</span>
             </p>
           ))}
-          <Link href="/loans" className="text-xs text-[var(--series-1)] underline">
+          <Link href="/loans" className="text-xs text-[var(--ink-primary)] underline">
             Manage loans →
           </Link>
         </div>
       )}
 
       <section className="mt-8 pb-12">
-        <h2 className="text-sm font-semibold text-[var(--ink-primary)]">Accounts</h2>
+        <h2 className="font-display text-base font-medium text-[var(--ink-primary)]">Accounts</h2>
         <p className="mt-1 text-xs text-[var(--ink-secondary)]">
           &quot;Available to spend&quot; already excludes money earmarked for bill reserves and
           goals in that account — it&apos;s the safe-to-spend number, not the raw balance. Tap
