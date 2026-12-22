@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Fraunces } from "next/font/google";
 import "./globals.css";
 import { auth } from "@/auth";
 import { NavBar } from "@/components/nav-bar";
+import { BottomNav } from "@/components/bottom-nav";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -39,7 +40,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col bg-[var(--page)] text-[var(--ink-primary)]">
         {session?.user && <NavBar userName={session.user.name ?? ""} />}
-        <div className="flex-1">{children}</div>
+        <div className={session?.user ? "flex-1 pb-24" : "flex-1"}>{children}</div>
+        {session?.user && <BottomNav />}
       </body>
     </html>
   );

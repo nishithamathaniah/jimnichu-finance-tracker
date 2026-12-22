@@ -9,19 +9,17 @@ import {
 import { getMonthlyBudgetStatus } from "@/lib/budgets";
 import { getDueRules } from "@/lib/recurring";
 import { formatMoney } from "@/lib/format";
-import { StatTile } from "@/components/stat-tile";
-import { AccountCard } from "@/components/account-card";
+import { ACCOUNT_PURPOSES, type AccountPurpose } from "@/lib/constants";
 import { SyncOnLoad } from "@/components/sync-on-load";
 import { DueBills } from "@/components/due-bills";
 import { BudgetMeter } from "@/components/budget-meter";
-import { QuickAddMenu } from "@/components/quick-add-menu";
 
-// Deliberately minimal: net worth, each account's status, what's left to
-// spend this month, and anything that needs your attention right now.
-// Spend charts, the recurring-bill list, goal progress, and transaction
-// history all still exist — one click away on Reports / Recurring /
-// Goals / each account's own page — rather than competing for space on
-// the page you open every day.
+// A hero balance + a swipeable row of accounts + a plain list of what's
+// left to spend, in that order — the shape of a consumer finance app's
+// home screen (Revolut, Monzo, Cash App), not a dashboard of boxed stat
+// tiles and a grid. Everything else (charts, goal progress, full
+// transaction history) is still one tap away via the bottom nav's More
+// menu or an account's own page.
 export default async function DashboardPage() {
   const [{ accounts, balances, unallocated, netWorth }, summary, jimDone, nichuDone, openLoans, dueRules, budgets] =
     await Promise.all([
@@ -47,35 +45,56 @@ export default async function DashboardPage() {
     !jimDone && { label: "Jim's salary", href: "/income/jim-salary" },
   ].filter((x): x is { label: string; href: string } => Boolean(x));
 
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
+    <main className="mx-auto max-w-lg px-4 pt-6">
       <SyncOnLoad />
 
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl font-medium tracking-tight text-[var(--ink-primary)]">
-          Dashboard
-        </h1>
-        <QuickAddMenu />
-      </div>
+      <p className="text-sm text-[var(--ink-secondary)]">{greeting}</p>
+      <p className="font-display mt-1 text-5xl font-medium tracking-tight text-[var(--ink-primary)]">
+        {formatMoney(netWorth)}
+      </p>
+      <p className="mt-1 text-xs uppercase tracking-wide text-[var(--ink-muted)]">Net worth · all banks</p>
 
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatTile label="Net worth (all banks)" value={formatMoney(netWorth)} />
-        <StatTile label="Income this month" value={formatMoney(summary.income)} />
-        <StatTile label="Spent this month" value={formatMoney(summary.expense)} />
-      </div>
-
-      <section className="card-shadow mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-        <h2 className="font-display text-base font-medium text-[var(--ink-primary)]">This month&apos;s budgets</h2>
-        <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-          What&apos;s left to spend, by category — not the account balance.
+      <div className="mt-4 flex gap-4 text-sm">
+        <p className="text-[var(--ink-secondary)]">
+          <span className="font-medium text-[var(--ink-primary)]">{formatMoney(summary.income)}</span> in
         </p>
-        <div className="mt-2">
-          <BudgetMeter categories={budgets} />
-        </div>
-      </section>
+        <p className="text-[var(--ink-secondary)]">
+          <span className="font-medium text-[var(--ink-primary)]">{formatMoney(summary.expense)}</span> out
+        </p>
+        <span className="text-[var(--ink-muted)]">this month</span>
+      </div>
+
+      <div className="-mx-4 mt-6 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {accounts.map((a) => {
+          const available = unallocated[a.id];
+          const balance = balances[a.id] ?? 0;
+          return (
+            <Link
+              key={a.id}
+              href={`/accounts/${a.id}`}
+              className="card-shadow w-40 shrink-0 snap-start rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
+            >
+              <p className="truncate text-xs font-medium text-[var(--ink-primary)]">{a.nickname}</p>
+              <p className="text-[10px] text-[var(--ink-muted)]">
+                {a.owner.name} · {a.bankName}
+              </p>
+              <p className="font-display mt-3 text-lg font-medium text-[var(--ink-primary)]">
+                {formatMoney(typeof available === "number" ? available : balance)}
+              </p>
+              <p className="text-[10px] uppercase tracking-wide text-[var(--ink-muted)]">
+                {typeof available === "number" ? "Available" : ACCOUNT_PURPOSES[a.purpose as AccountPurpose]}
+              </p>
+            </Link>
+          );
+        })}
+      </div>
 
       {unrecorded.length > 0 && (
-        <div className="mt-4 rounded-xl border border-[var(--status-warning)] bg-[var(--status-warning)]/10 px-4 py-3 text-sm text-[var(--ink-primary)]">
+        <div className="mt-5 rounded-xl border border-[var(--status-warning)] bg-[var(--status-warning)]/10 px-4 py-3 text-sm text-[var(--ink-primary)]">
           {unrecorded.map((item, i) => (
             <span key={item.href}>
               {i > 0 && " · "}
@@ -109,27 +128,13 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <section className="mt-8 pb-12">
-        <h2 className="font-display text-base font-medium text-[var(--ink-primary)]">Accounts</h2>
-        <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-          &quot;Available to spend&quot; already excludes money earmarked for bill reserves and
-          goals in that account — it&apos;s the safe-to-spend number, not the raw balance. Tap
-          an account for the full breakdown and its transactions.
+      <section className="mt-7 pb-8">
+        <h2 className="font-display text-lg font-medium text-[var(--ink-primary)]">This month</h2>
+        <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+          What&apos;s left to spend, by category — not the account balance.
         </p>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {accounts.map((a) => (
-            <AccountCard
-              key={a.id}
-              id={a.id}
-              bankName={a.bankName}
-              nickname={a.nickname}
-              ownerName={a.owner.name}
-              purpose={a.purpose}
-              balance={balances[a.id] ?? 0}
-              isDormant={a.isDormant}
-              availableToSpend={unallocated[a.id]}
-            />
-          ))}
+        <div className="mt-2">
+          <BudgetMeter categories={budgets} />
         </div>
       </section>
     </main>
