@@ -1,14 +1,6 @@
 import Link from "next/link";
 import { SignOutButton } from "./sign-out-button";
-
-const LINKS = [
-  { href: "/", label: "Dashboard" },
-  { href: "/accounts", label: "Accounts" },
-  { href: "/envelopes", label: "Goals" },
-  { href: "/recurring", label: "Recurring" },
-  { href: "/loans", label: "Loans" },
-  { href: "/reports", label: "Reports" },
-];
+import { MoreMenu } from "./more-menu";
 
 export function NavBar({ userName }: { userName: string }) {
   return (
@@ -19,15 +11,19 @@ export function NavBar({ userName }: { userName: string }) {
             Jim &amp; Nichu
           </span>
           <nav className="flex items-center gap-1">
-            {LINKS.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="rounded-lg px-3 py-1.5 text-sm text-[var(--ink-secondary)] transition hover:bg-[var(--border)] hover:text-[var(--ink-primary)]"
-              >
-                {link.label}
-              </Link>
-            ))}
+            <Link
+              href="/"
+              className="rounded-lg px-3 py-1.5 text-sm text-[var(--ink-secondary)] transition hover:bg-[var(--border)] hover:text-[var(--ink-primary)]"
+            >
+              Home
+            </Link>
+            <Link
+              href="/accounts"
+              className="rounded-lg px-3 py-1.5 text-sm text-[var(--ink-secondary)] transition hover:bg-[var(--border)] hover:text-[var(--ink-primary)]"
+            >
+              Accounts
+            </Link>
+            <MoreMenu />
           </nav>
         </div>
         <div className="flex items-center gap-3">

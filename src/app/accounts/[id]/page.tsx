@@ -66,7 +66,7 @@ export default async function AccountDetailPage({
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">
-      <Link href="/accounts" className="text-xs text-[var(--ink-primary)] underline">
+      <Link href="/accounts" className="text-xs text-[var(--accent)] underline">
         ← All accounts
       </Link>
       <div className="mt-2 flex items-start justify-between gap-4">
@@ -79,7 +79,7 @@ export default async function AccountDetailPage({
         </div>
         <Link
           href={`/transactions/new?accountId=${account.id}`}
-          className="whitespace-nowrap rounded-lg bg-[var(--ink-primary)] text-[var(--page)] px-3 py-1.5 text-sm font-medium hover:opacity-90"
+          className="whitespace-nowrap rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] px-3 py-1.5 text-sm font-medium hover:opacity-90"
         >
           + Transaction
         </Link>

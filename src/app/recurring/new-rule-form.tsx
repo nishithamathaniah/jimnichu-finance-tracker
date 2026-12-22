@@ -190,7 +190,7 @@ export function NewRecurringRuleForm({
 
       <button
         type="submit"
-        className="mt-2 rounded-lg bg-[var(--ink-primary)] text-[var(--page)] px-4 py-2 text-sm font-medium hover:opacity-90 sm:col-span-2"
+        className="mt-2 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] px-4 py-2 text-sm font-medium hover:opacity-90 sm:col-span-2"
       >
         Add rule
       </button>

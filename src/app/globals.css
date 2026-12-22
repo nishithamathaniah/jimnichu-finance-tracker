@@ -31,6 +31,14 @@
   --status-warning: #fab219;
   --status-serious: #ec835a;
   --status-critical: #d03b3b;
+
+  /* The one brand color — warm terracotta/rust. Used for every primary
+     action, link, and selected state in the app's own chrome; never for
+     chart data (that's --series-*) and never for state (that's
+     --status-*). Deliberately deeper/more muted than --series-2's
+     bright orange so the two don't read as the same color. */
+  --accent: #9a3412;
+  --accent-contrast: #fff7f2;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -53,6 +61,9 @@
     --series-6: #008300;
     --series-7: #9085e9;
     --series-8: #e66767;
+
+    --accent: #e2714a;
+    --accent-contrast: #1a0f0a;
   }
 }
 
@@ -75,6 +86,9 @@
   --series-6: #008300;
   --series-7: #9085e9;
   --series-8: #e66767;
+
+  --accent: #e2714a;
+  --accent-contrast: #1a0f0a;
 }
 
 body {

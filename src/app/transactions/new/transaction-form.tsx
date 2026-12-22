@@ -53,7 +53,7 @@ export function TransactionForm({
             }}
             className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition ${
               direction === d
-                ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--page)]"
+                ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]"
                 : "border-[var(--border)] text-[var(--ink-secondary)]"
             }`}
           >
@@ -98,8 +98,8 @@ export function TransactionForm({
               onClick={() => setCategoryId(c.id)}
               className={`rounded-full border px-3 py-1.5 text-sm transition ${
                 categoryId === c.id
-                  ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--page)]"
-                  : "border-[var(--border)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)]"
+                  ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]"
+                  : "border-[var(--border)] text-[var(--ink-secondary)] hover:border-[var(--accent)]"
               }`}
             >
               {c.name}
@@ -168,7 +168,7 @@ export function TransactionForm({
           <button
             type="button"
             onClick={() => setShowMore(true)}
-            className="self-start text-xs text-[var(--ink-primary)] underline"
+            className="self-start text-xs text-[var(--accent)] underline"
           >
             Different date, a note, or passthrough money?
           </button>
@@ -177,7 +177,7 @@ export function TransactionForm({
 
       <button
         type="submit"
-        className="mt-2 rounded-lg bg-[var(--ink-primary)] text-[var(--page)] px-4 py-2 font-medium hover:opacity-90"
+        className="mt-2 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] px-4 py-2 font-medium hover:opacity-90"
       >
         Save transaction
       </button>

@@ -79,7 +79,7 @@ export default async function DashboardPage() {
           {unrecorded.map((item, i) => (
             <span key={item.href}>
               {i > 0 && " · "}
-              <Link href={item.href} className="font-medium text-[var(--ink-primary)] underline">
+              <Link href={item.href} className="font-medium text-[var(--accent)] underline">
                 Record {item.label}
               </Link>
             </span>
@@ -103,7 +103,7 @@ export default async function DashboardPage() {
               <span className="font-medium text-[var(--status-warning)]">{formatMoney(loan.outstanding)}</span>
             </p>
           ))}
-          <Link href="/loans" className="text-xs text-[var(--ink-primary)] underline">
+          <Link href="/loans" className="text-xs text-[var(--accent)] underline">
             Manage loans →
           </Link>
         </div>

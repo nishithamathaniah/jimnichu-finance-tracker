@@ -49,7 +49,7 @@ export function DueBills({ bills }: { bills: DueBill[] }) {
             />
             <button
               type="submit"
-              className="rounded-lg bg-[var(--ink-primary)] text-[var(--page)] px-3 py-1 text-xs font-medium hover:opacity-90"
+              className="rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] px-3 py-1 text-xs font-medium hover:opacity-90"
             >
               Mark as paid
             </button>

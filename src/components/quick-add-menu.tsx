@@ -32,7 +32,7 @@ export function QuickAddMenu() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-lg bg-[var(--ink-primary)] text-[var(--page)] px-3.5 py-1.5 text-sm font-medium transition hover:opacity-90"
+        className="flex items-center gap-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] px-3.5 py-1.5 text-sm font-medium transition hover:opacity-90"
       >
         <span className="text-base leading-none">+</span> Add
       </button>

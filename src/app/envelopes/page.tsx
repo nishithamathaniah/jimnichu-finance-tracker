@@ -67,7 +67,7 @@ export default async function EnvelopesPage() {
                 {e.targetAmount ? (
                   <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--gridline)]">
                     <div
-                      className="h-full rounded-full bg-[var(--ink-primary)]"
+                      className="h-full rounded-full bg-[var(--accent)]"
                       style={{ width: `${Math.min(100, (e.currentAmount / e.targetAmount) * 100)}%` }}
                     />
                   </div>

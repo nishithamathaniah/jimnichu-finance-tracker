@@ -30,7 +30,7 @@ export function AccountCard({
   return (
     <Link
       href={`/accounts/${id}`}
-      className="card-shadow block rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition hover:-translate-y-0.5 hover:border-[var(--ink-primary)]"
+      className="card-shadow block rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition hover:-translate-y-0.5 hover:border-[var(--accent)]"
     >
       <div className="flex items-start justify-between gap-2">
         <div>

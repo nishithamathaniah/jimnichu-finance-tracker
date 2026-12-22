@@ -16,7 +16,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
           name="email"
           required
           autoFocus
-          className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-[var(--ink-primary)] outline-none focus:border-[var(--ink-primary)]"
+          className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-[var(--ink-primary)] outline-none focus:border-[var(--accent)]"
         />
       </label>
       <label className="flex flex-col gap-1 text-sm text-[var(--ink-secondary)]">
@@ -25,14 +25,14 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
           type="password"
           name="password"
           required
-          className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-[var(--ink-primary)] outline-none focus:border-[var(--ink-primary)]"
+          className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-[var(--ink-primary)] outline-none focus:border-[var(--accent)]"
         />
       </label>
       {error && <p className="text-sm text-[var(--status-critical)]">{error}</p>}
       <button
         type="submit"
         disabled={pending}
-        className="mt-2 rounded-lg bg-[var(--ink-primary)] text-[var(--page)] px-4 py-2 font-medium transition hover:opacity-90 disabled:opacity-60"
+        className="mt-2 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] px-4 py-2 font-medium transition hover:opacity-90 disabled:opacity-60"
       >
         {pending ? "Signing in…" : "Sign in"}
       </button>

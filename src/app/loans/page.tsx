@@ -56,7 +56,7 @@ export default async function LoansPage() {
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-[var(--ink-primary)] text-[var(--page)] px-3 py-1.5 text-sm font-medium hover:opacity-90"
+                    className="rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] px-3 py-1.5 text-sm font-medium hover:opacity-90"
                   >
                     Reimburse
                   </button>
@@ -136,7 +136,7 @@ export default async function LoansPage() {
           </label>
           <button
             type="submit"
-            className="mt-2 rounded-lg bg-[var(--ink-primary)] text-[var(--page)] px-4 py-2 text-sm font-medium hover:opacity-90 sm:col-span-2"
+            className="mt-2 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] px-4 py-2 text-sm font-medium hover:opacity-90 sm:col-span-2"
           >
             Record loan
           </button>

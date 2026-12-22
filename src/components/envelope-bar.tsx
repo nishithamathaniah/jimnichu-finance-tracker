@@ -28,7 +28,7 @@ export function EnvelopeBar({
       {pct !== null && (
         <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--gridline)]">
           <div
-            className="h-full rounded-full bg-[var(--ink-primary)]"
+            className="h-full rounded-full bg-[var(--accent)]"
             style={{ width: `${pct}%` }}
           />
         </div>
